@@ -68,11 +68,19 @@
     <form method="dialog" class="dialog-form">
       <div id="apikey-dialog-title" class="dialog-title">API Key &amp; Provider (Enter lưu · Esc đóng)</div>
       <select id="provider-select" class="dialog-input" aria-label="AI Provider">
+        <option value="AUTO">Tự động nhận diện (Auto-Detect)</option>
         <option value="GEMINIAPI">Google Gemini API Key</option>
+        <option value="OPENAI">OpenAI / OpenRouter / DeepSeek API</option>
+        <option value="CLAUDEAPI">Anthropic Claude API Key</option>
+        <option value="OLLAMA">Ollama (Local miễn phí)</option>
         <option value="AGY">Antigravity CLI (agy)</option>
+        <option value="CLAUDECLI">Claude Code CLI (claude)</option>
+        <option value="GEMINICLI">Google Gemini CLI (gemini)</option>
+        <option value="CODEXCLI">OpenAI Codex CLI (codex)</option>
       </select>
-      <input type="password" id="apikey-input" class="dialog-input" placeholder="Dán Google Gemini API Key (AIza...) — để trống giữ nguyên" autofocus />
-      <input type="text" id="gemini-model-input" class="dialog-input" placeholder="Model Gemini (mặc định: gemini-2.5-flash)" />
+      <input type="password" id="apikey-input" class="dialog-input" placeholder="Dán API Key (Gemini / OpenAI / Claude) — để trống giữ nguyên" autofocus />
+      <input type="text" id="baseurl-input" class="dialog-input" placeholder="Base URL (OpenAI / OpenRouter / DeepSeek / Ollama — tuỳ chọn)" />
+      <input type="text" id="gemini-model-input" class="dialog-input" placeholder="Model (vd: gemini-2.5-flash, gpt-4o-mini, qwen2.5-coder:7b)" />
       <div class="dialog-footer">
         <span id="apikey-hint" class="dialog-hint">Lưu cục bộ tại settings.json (không bao giờ lên Git)</span>
         <div class="dialog-actions">

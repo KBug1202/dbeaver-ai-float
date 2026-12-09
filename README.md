@@ -24,7 +24,10 @@
 
 ### Key Highlights
 - **Zero-Re-Prompting Database Context**: Automatically reads your active DB dialect (`MySQL`, `PostgreSQL`, `SQL Server`, `Oracle`, `SQLite`, etc.), live tables/views/columns/PKs/FKs (including multi-database MySQL auto-discovery), and any highlighted SQL in DBeaver's active SQL Editor — keeping a persistent multi-turn conversation per Connection across restarts.
-- **Dual AI Backend (API Key or Local CLI)**: Switch anytime between **Google Gemini API Key** (`/apikey`, default `gemini-2.5-flash` / `gemini-2.5-pro`) and your local **Antigravity CLI (`agy`)** (`/provider agy`, with `/cli` health check). API keys are stored strictly locally in your user config directory and never committed to Git.
+- **Universal AI Providers (Smart Auto-Detect — No `agy` Required)**: Works out of the box with **8 AI backends** via Smart Auto-Detect (`/provider auto`, default):
+  - **API Keys**: **Google Gemini API** (`gemini-2.5-flash` / `gemini-2.5-pro`), **OpenAI / OpenRouter / DeepSeek / Groq** (custom `/baseurl`), **Anthropic Claude API**, and **Ollama** (free offline local models at `127.0.0.1:11434`).
+  - **Local Subscription CLIs**: **Antigravity CLI (`agy`)**, **Claude Code CLI (`claude`)**, **Google Gemini CLI (`gemini`)**, and **OpenAI Codex CLI (`codex`)**.
+- **Built-in MCP Server for Desktop AI Apps (`--mcp` & `--install-mcp`)**: Using **Claude Desktop**, **Antigravity Desktop (Windows / Linux)**, **Cursor**, or **Windsurf**? Run `antigravity-float --install-mcp` (or type `/mcp` inside the bar) to safely register `dbeaver-ai-float` as an MCP server (`dbeaver_get_context`, `dbeaver_get_schema`, `dbeaver_write_sql`, `dbeaver_cancel_typing`) with zero extra binaries!
 - **Smart Output Routing (`/output auto | dbeaver | inline`)**:
   - **`auto` (default)**: Automatically writes SQL directly into DBeaver when DBeaver is active, or displays a concise **Inline Answer** right inside the floating bar when working in other apps.
   - Force either target anytime with **`/dbeaver`** or **`/inline`**.
@@ -155,8 +158,10 @@ Type any command directly inside the floating prompt box (no buttons needed):
 | `/ss [prompt]` \| `/shot [prompt]` | Capture a screen region and analyze it with AI |
 | `/full [prompt]` | Capture the full screen and analyze it with AI |
 | `/output auto\|dbeaver\|inline` | Set output routing (`auto` detects DBeaver vs other apps; shortcuts: `/dbeaver`, `/inline`) |
-| `/apikey` or `/apikey <key>` | Open masked API Key dialog or save Google Gemini API Key directly (`/apikey clear` to remove) |
-| `/provider gemini` \| `/provider agy` | Switch between Google Gemini API Key and local Antigravity CLI (`agy`) |
+| `/apikey` or `/apikey <key>` | Open unified **AI Provider & Key** dialog (or save key directly; `/apikey clear` to remove) |
+| `/provider [name]` | Show detected providers or switch (`auto`, `gemini`, `openai`, `claude`, `ollama`, `agy`, `claude-cli`, `gemini-cli`, `codex`) |
+| `/baseurl <url\|default>` | Set custom Base URL for OpenAI-compatible APIs (OpenRouter, DeepSeek, Groq) or Ollama |
+| `/mcp` | Auto-install `dbeaver-ai-float` MCP server into **Claude Desktop** & **Antigravity Desktop** (safe merge + `.bak.json` backup) |
 | `/theme auto` \| `<preset>` | Sync theme (`dbeaver-dark`, `dbeaver-light`, `datagrip`, `vscode`, `pgadmin`, `neutral-dark`, `neutral-light`) |
 | `/theme bg <#hex>` \| `border <#hex>` \| `radius <px>` | Fine-tune background, border color, or corner radius (`/theme reset` to restore `auto`) |
 | `/guided` \| `/auto` | Switch SQL delivery between Guided Typing (default) and Slow Auto-Type |
@@ -168,6 +173,36 @@ Type any command directly inside the floating prompt box (no buttons needed):
 | `/cli` | Check local Antigravity CLI (`agy`) path & version |
 | `/cancel` | Cancel in-flight AI request and disarm active Guided Typing / Auto-Type |
 | `/help` | Show compact command cheatsheet in the status line |
+
+---
+
+## Desktop AI Apps (Claude Desktop / Antigravity Desktop / Cursor via MCP)
+
+If you prefer chatting inside **Claude Desktop** (Windows/macOS/Linux), **Antigravity Desktop**, **Cursor**, or **Windsurf**, the same `antigravity-float` binary includes a built-in headless **MCP Server (`--mcp`)**:
+
+1. **One-command auto-setup** (safely backs up existing config and preserves all other MCP servers):
+   ```bash
+   # Linux
+   agy-float --install-mcp
+   ```
+   ```powershell
+   # Windows
+   .\antigravity-float-windows-x64.exe --install-mcp
+   ```
+   *(Or simply type `/mcp` inside the floating bar.)*
+
+2. **Manual JSON snippet** (for Cursor / Windsurf / VS Code):
+   ```json
+   {
+     "mcpServers": {
+       "dbeaver-ai-float": {
+         "command": "antigravity-float",
+         "args": ["--mcp"]
+       }
+     }
+   }
+   ```
+3. Restart your Desktop AI app — it now has 4 live DBeaver tools: `dbeaver_get_context`, `dbeaver_get_schema`, `dbeaver_write_sql`, and `dbeaver_cancel_typing`.
 
 ---
 

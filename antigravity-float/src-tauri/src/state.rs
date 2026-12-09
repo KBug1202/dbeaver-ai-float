@@ -49,13 +49,44 @@ impl Default for OutputRoute {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum AiProvider {
-    Agy,
+    Auto,
+    #[serde(alias = "GEMINIAPI")]
     GeminiApi,
+    #[serde(alias = "OPENAI")]
+    OpenAi,
+    #[serde(alias = "CLAUDEAPI")]
+    ClaudeApi,
+    #[serde(alias = "OLLAMA")]
+    Ollama,
+    #[serde(alias = "AGY")]
+    Agy,
+    #[serde(alias = "CLAUDECLI")]
+    ClaudeCli,
+    #[serde(alias = "GEMINICLI")]
+    GeminiCli,
+    #[serde(alias = "CODEXCLI")]
+    CodexCli,
 }
 
 impl Default for AiProvider {
     fn default() -> Self {
-        AiProvider::Agy
+        AiProvider::Auto
+    }
+}
+
+impl AiProvider {
+    pub fn display_name(&self) -> &'static str {
+        match self {
+            AiProvider::Auto => "Auto",
+            AiProvider::GeminiApi => "Gemini API",
+            AiProvider::OpenAi => "OpenAI",
+            AiProvider::ClaudeApi => "Claude API",
+            AiProvider::Ollama => "Ollama",
+            AiProvider::Agy => "agy CLI",
+            AiProvider::ClaudeCli => "Claude CLI",
+            AiProvider::GeminiCli => "Gemini CLI",
+            AiProvider::CodexCli => "Codex CLI",
+        }
     }
 }
 
@@ -83,7 +114,41 @@ pub struct ChatSettings {
     #[serde(default = "default_gemini_model")]
     pub gemini_model: String,
     #[serde(default)]
+    pub openai_api_key: String,
+    #[serde(default = "default_openai_base_url")]
+    pub openai_base_url: String,
+    #[serde(default = "default_openai_model")]
+    pub openai_model: String,
+    #[serde(default)]
+    pub claude_api_key: String,
+    #[serde(default = "default_claude_model")]
+    pub claude_model: String,
+    #[serde(default = "default_ollama_base_url")]
+    pub ollama_base_url: String,
+    #[serde(default = "default_ollama_model")]
+    pub ollama_model: String,
+    #[serde(default)]
     pub theme: ThemeConfig,
+}
+
+fn default_openai_base_url() -> String {
+    "https://api.openai.com/v1".to_string()
+}
+
+fn default_openai_model() -> String {
+    "gpt-4o-mini".to_string()
+}
+
+fn default_claude_model() -> String {
+    "claude-sonnet-4-20250514".to_string()
+}
+
+fn default_ollama_base_url() -> String {
+    "http://127.0.0.1:11434/v1".to_string()
+}
+
+fn default_ollama_model() -> String {
+    "qwen2.5-coder:7b".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -166,9 +231,16 @@ impl Default for ChatSettings {
             delivery_mode: DeliveryMode::Guided,
             typing_delay_ms: 68,
             output_route: OutputRoute::Auto,
-            provider: AiProvider::Agy,
+            provider: AiProvider::Auto,
             api_key: String::new(),
             gemini_model: default_gemini_model(),
+            openai_api_key: String::new(),
+            openai_base_url: default_openai_base_url(),
+            openai_model: default_openai_model(),
+            claude_api_key: String::new(),
+            claude_model: default_claude_model(),
+            ollama_base_url: default_ollama_base_url(),
+            ollama_model: default_ollama_model(),
             theme: ThemeConfig::default(),
         }
     }

@@ -2,7 +2,10 @@ mod adapters;
 mod agy;
 mod capture;
 mod gemini_api;
+mod mcp;
 mod prompt;
+mod providers;
+mod shot;
 mod single_instance;
 mod state;
 mod theme;
@@ -53,9 +56,16 @@ struct ContextBundle {
     output_route: OutputRoute,
     dbeaver_focused: bool,
     provider: AiProvider,
+    effective_provider: String,
+    detected_providers: Vec<String>,
     has_api_key: bool,
     api_key_masked: String,
     gemini_model: String,
+    openai_base_url: String,
+    openai_model: String,
+    claude_model: String,
+    ollama_base_url: String,
+    ollama_model: String,
     theme: ThemePalette,
 }
 
@@ -241,6 +251,18 @@ async fn poll_target_context(
         } else {
             load_session(&base, INLINE_SESSION_ID, "General", "Inline")
         };
+        let has_api_key = gemini_api::resolve_api_key(&settings).is_some()
+            || !settings.openai_api_key.trim().is_empty()
+            || !settings.claude_api_key.trim().is_empty();
+        let api_key_masked = match settings.provider {
+            AiProvider::OpenAi => mask_api_key(&settings.openai_api_key),
+            AiProvider::ClaudeApi => mask_api_key(&settings.claude_api_key),
+            _ => mask_api_key(&settings.api_key),
+        };
+        let effective_provider = providers::resolve_effective_provider(&settings)
+            .map(|p| p.display_name().to_string())
+            .unwrap_or_else(|| "Chưa cấu hình".to_string());
+        let detected_providers = providers::detect_installed_summary(&settings);
         Ok(ContextBundle {
             has_session: !session.gemini_session_id.is_empty(),
             selected_tables: session.selected_tables,
@@ -252,9 +274,16 @@ async fn poll_target_context(
             output_route: settings.output_route.clone(),
             dbeaver_focused,
             provider: settings.provider.clone(),
-            has_api_key: gemini_api::resolve_api_key(&settings).is_some(),
-            api_key_masked: mask_api_key(&settings.api_key),
+            effective_provider,
+            detected_providers,
+            has_api_key,
+            api_key_masked,
             gemini_model: settings.gemini_model.clone(),
+            openai_base_url: settings.openai_base_url.clone(),
+            openai_model: settings.openai_model.clone(),
+            claude_model: settings.claude_model.clone(),
+            ollama_base_url: settings.ollama_base_url.clone(),
+            ollama_model: settings.ollama_model.clone(),
             theme: theme::resolve(ctx.theme.as_ref(), &settings.theme),
             context: ctx,
         })
@@ -310,33 +339,22 @@ async fn send_prompt(
             let cli_cwd = base.join("cli-cwd").join(INLINE_SESSION_ID);
 
             let start = Instant::now();
-            let (answer, new_session_id) = if settings.provider == AiProvider::GeminiApi {
-                let sys = "You are a concise, helpful assistant. Answer directly in the same language as the user, with no fluff.";
-                let text = gemini_api::send_prompt(
-                    &settings,
-                    sys,
-                    &session.recent_turns,
-                    trimmed,
-                )?;
-                (text.trim().to_string(), String::new())
-            } else {
-                let result = match state
-                    .agy
-                    .send_prompt(&settings, &cli_cwd, &full_prompt, &resume_id)
-                {
-                    Ok(r) => r,
-                    Err(err) if !resume_id.is_empty() => {
-                        let retry_prompt =
-                            build_inline_text_prompt(trimmed, Some(session.recent_turns.as_slice()));
-                        state
-                            .agy
-                            .send_prompt(&settings, &cli_cwd, &retry_prompt, "")
-                            .map_err(|_| err)?
-                    }
-                    Err(err) => return Err(err),
-                };
-                (result.response.trim().to_string(), result.session_id)
-            };
+            let sys = "You are a concise, helpful assistant. Answer directly in the same language as the user, with no fluff.";
+            let retry_prompt =
+                build_inline_text_prompt(trimmed, Some(session.recent_turns.as_slice()));
+            let reply = providers::dispatch_prompt(
+                &state.agy,
+                &settings,
+                &cli_cwd,
+                sys,
+                &full_prompt,
+                &retry_prompt,
+                &session.recent_turns,
+                trimmed,
+                &resume_id,
+            )?;
+            let answer = reply.response.trim().to_string();
+            let new_session_id = reply.session_id;
 
             if answer.is_empty() {
                 return Err("AI không trả về nội dung.".to_string());
@@ -392,46 +410,35 @@ async fn send_prompt(
             .join(sanitize_key(&session.connection_id));
 
         let start = Instant::now();
-        let (raw_response, new_session_id) = if settings.provider == AiProvider::GeminiApi {
-            let sys_prompt = build_prompt(
-                &mode,
-                &schema.dialect,
-                &schema.schema_text,
-                true,
-                &ctx.selected_sql,
-                None,
-            );
-            let text = gemini_api::send_prompt(
-                &settings,
-                &sys_prompt,
-                &session.recent_turns,
-                &mode.body,
-            )?;
-            (text, String::new())
-        } else {
-            let result = match state
-                .agy
-                .send_prompt(&settings, &cli_cwd, &full_prompt, &resume_id)
-            {
-                Ok(r) => r,
-                Err(err) if !resume_id.is_empty() => {
-                    let retry_prompt = build_prompt(
-                        &mode,
-                        &schema.dialect,
-                        &schema.schema_text,
-                        true,
-                        &ctx.selected_sql,
-                        Some(session.recent_turns.as_slice()),
-                    );
-                    state
-                        .agy
-                        .send_prompt(&settings, &cli_cwd, &retry_prompt, "")
-                        .map_err(|_| err)?
-                }
-                Err(err) => return Err(err),
-            };
-            (result.response, result.session_id)
-        };
+        let sys_prompt = build_prompt(
+            &mode,
+            &schema.dialect,
+            &schema.schema_text,
+            true,
+            &ctx.selected_sql,
+            None,
+        );
+        let retry_prompt = build_prompt(
+            &mode,
+            &schema.dialect,
+            &schema.schema_text,
+            true,
+            &ctx.selected_sql,
+            Some(session.recent_turns.as_slice()),
+        );
+        let reply = providers::dispatch_prompt(
+            &state.agy,
+            &settings,
+            &cli_cwd,
+            &sys_prompt,
+            &full_prompt,
+            &retry_prompt,
+            &session.recent_turns,
+            &mode.body,
+            &resume_id,
+        )?;
+        let raw_response = reply.response;
+        let new_session_id = reply.session_id;
 
         let formatted = if mode.is_question() {
             format_question_comments(&raw_response)
@@ -931,15 +938,68 @@ fn set_api_key(
     let base = data_dir();
     let mut guard = app_state.settings.lock().map_err(|e| e.to_string())?;
     let trimmed = api_key.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("clear") {
-        guard.api_key.clear();
-    } else {
-        guard.api_key = trimmed.to_string();
-        guard.provider = AiProvider::GeminiApi;
-    }
-    let masked = mask_api_key(&guard.api_key);
+    let clear = trimmed.is_empty() || trimmed.eq_ignore_ascii_case("clear");
+    let masked = match guard.provider {
+        AiProvider::OpenAi => {
+            if clear {
+                guard.openai_api_key.clear();
+            } else {
+                guard.openai_api_key = trimmed.to_string();
+            }
+            mask_api_key(&guard.openai_api_key)
+        }
+        AiProvider::ClaudeApi => {
+            if clear {
+                guard.claude_api_key.clear();
+            } else {
+                guard.claude_api_key = trimmed.to_string();
+            }
+            mask_api_key(&guard.claude_api_key)
+        }
+        _ => {
+            if clear {
+                guard.api_key.clear();
+            } else {
+                guard.api_key = trimmed.to_string();
+                guard.provider = AiProvider::GeminiApi;
+            }
+            mask_api_key(&guard.api_key)
+        }
+    };
     save_settings(&base, &guard)?;
     Ok(masked)
+}
+
+#[tauri::command]
+fn set_base_url(
+    base_url: String,
+    app_state: State<'_, Arc<AppState>>,
+) -> Result<String, String> {
+    let base = data_dir();
+    let mut guard = app_state.settings.lock().map_err(|e| e.to_string())?;
+    let trimmed = base_url.trim();
+    let out = if guard.provider == AiProvider::Ollama {
+        guard.ollama_base_url = if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
+            "http://127.0.0.1:11434/v1".to_string()
+        } else {
+            trimmed.to_string()
+        };
+        guard.ollama_base_url.clone()
+    } else {
+        guard.openai_base_url = if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
+            "https://api.openai.com/v1".to_string()
+        } else {
+            trimmed.to_string()
+        };
+        guard.openai_base_url.clone()
+    };
+    save_settings(&base, &guard)?;
+    Ok(out)
+}
+
+#[tauri::command]
+fn install_mcp_for_desktop_apps() -> Result<String, String> {
+    mcp::install_mcp_configs()
 }
 
 #[tauri::command]
@@ -950,20 +1010,28 @@ fn set_model(
     let base = data_dir();
     let mut guard = app_state.settings.lock().map_err(|e| e.to_string())?;
     let trimmed = model.trim();
-    let out = if guard.provider == AiProvider::GeminiApi {
-        guard.gemini_model = if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
-            "gemini-2.5-flash".to_string()
-        } else {
-            trimmed.to_string()
-        };
-        guard.gemini_model.clone()
-    } else {
-        guard.model = if trimmed.eq_ignore_ascii_case("default") {
-            String::new()
-        } else {
-            trimmed.to_string()
-        };
-        guard.model.clone()
+    let is_def = trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default");
+    let out = match guard.provider {
+        AiProvider::GeminiApi => {
+            guard.gemini_model = if is_def { "gemini-2.5-flash".into() } else { trimmed.into() };
+            guard.gemini_model.clone()
+        }
+        AiProvider::OpenAi => {
+            guard.openai_model = if is_def { "gpt-4o-mini".into() } else { trimmed.into() };
+            guard.openai_model.clone()
+        }
+        AiProvider::ClaudeApi => {
+            guard.claude_model = if is_def { "claude-sonnet-4-20250514".into() } else { trimmed.into() };
+            guard.claude_model.clone()
+        }
+        AiProvider::Ollama => {
+            guard.ollama_model = if is_def { "qwen2.5-coder:7b".into() } else { trimmed.into() };
+            guard.ollama_model.clone()
+        }
+        _ => {
+            guard.model = if is_def { String::new() } else { trimmed.into() };
+            guard.model.clone()
+        }
     };
     save_settings(&base, &guard)?;
     Ok(out)
@@ -1099,12 +1167,29 @@ fn apply_mode(handle: &AppHandle, req_cmd: &str) {
 }
 
 pub fn run() {
-    let base = data_dir();
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--mcp") {
+        mcp::run_stdio_server();
+        return;
+    }
+    if args.iter().any(|a| a == "--install-mcp") {
+        match mcp::install_mcp_configs() {
+            Ok(msg) => println!("{msg}"),
+            Err(e) => {
+                eprintln!("Error: {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+
+    let base = data_dir();
     let requested_cmd = if args.iter().any(|a| a == "--shot-full") {
         Some("shot-full")
     } else if args.iter().any(|a| a == "--shot") {
         Some("shot")
+    } else if args.iter().any(|a| a == "--invisible") {
+        Some("invisible")
     } else if args.iter().any(|a| a == "--ghost") {
         Some("ghost")
     } else if args.iter().any(|a| a == "--toggle") {
@@ -1149,8 +1234,10 @@ pub fn run() {
                 }
             }
 
+            shot::init_shot_windows(app.handle());
+
             if let Some(cap_mode) = cold_shot {
-                spawn_hotkey_capture(app.handle().clone(), base_for_setup.clone(), cap_mode);
+                shot::spawn_hotkey_shot(app.handle().clone(), base_for_setup.clone(), cap_mode);
             }
 
             if let Some(ind) = app.get_webview_window("indicator") {
@@ -1170,11 +1257,11 @@ pub fn run() {
             let base_for_ctl = base_for_setup.clone();
             single_instance::start_ctl_listener(&base_for_setup, move |req_cmd| {
                 if req_cmd == "shot" {
-                    spawn_hotkey_capture(handle.clone(), base_for_ctl.clone(), CaptureMode::Region);
+                    shot::spawn_hotkey_shot(handle.clone(), base_for_ctl.clone(), CaptureMode::Region);
                     return;
                 }
                 if req_cmd == "shot-full" {
-                    spawn_hotkey_capture(handle.clone(), base_for_ctl.clone(), CaptureMode::Full);
+                    shot::spawn_hotkey_shot(handle.clone(), base_for_ctl.clone(), CaptureMode::Full);
                     return;
                 }
                 if let Some(win) = handle.get_webview_window("main") {
@@ -1206,11 +1293,15 @@ pub fn run() {
             set_output_route,
             set_provider,
             set_api_key,
+            set_base_url,
+            install_mcp_for_desktop_apps,
             set_model,
             set_typing_speed,
             test_cli,
             get_initial_mode,
-            set_theme_config
+            set_theme_config,
+            shot::present_shot_answer,
+            shot::hide_shot_answer
         ])
         .run(tauri::generate_context!())
         .expect("error while running Antigravity Float");

@@ -24,6 +24,7 @@ const el = {
   apikeyDialog: document.getElementById("apikey-dialog"),
   providerSelect: document.getElementById("provider-select"),
   apikeyInput: document.getElementById("apikey-input"),
+  baseurlInput: document.getElementById("baseurl-input"),
   geminiModelInput: document.getElementById("gemini-model-input"),
   apikeyHint: document.getElementById("apikey-hint"),
 };
@@ -462,19 +463,49 @@ async function handleSlashCommand(raw) {
     }
     case "/provider": {
       const p = arg.toLowerCase();
-      if (p === "gemini" || p === "api" || p === "geminiapi") {
-        await invoke("set_provider", { provider: "GEMINIAPI" });
-        const keyNote = currentBundle?.hasApiKey ? "" : " (gõ /apikey để nhập key)";
-        setFeedback(`Đã chuyển sang Google Gemini API${keyNote}.`, "dot-ok");
+      const map = {
+        auto: "AUTO",
+        gemini: "GEMINIAPI",
+        "gemini-api": "GEMINIAPI",
+        api: "GEMINIAPI",
+        geminiapi: "GEMINIAPI",
+        openai: "OPENAI",
+        openrouter: "OPENAI",
+        deepseek: "OPENAI",
+        claude: "CLAUDEAPI",
+        "claude-api": "CLAUDEAPI",
+        claudeapi: "CLAUDEAPI",
+        ollama: "OLLAMA",
+        local: "OLLAMA",
+        agy: "AGY",
+        "claude-cli": "CLAUDECLI",
+        claudecli: "CLAUDECLI",
+        "gemini-cli": "GEMINICLI",
+        geminicli: "GEMINICLI",
+        codex: "CODEXCLI",
+        codexcli: "CODEXCLI",
+      };
+      if (map[p]) {
+        await invoke("set_provider", { provider: map[p] });
         await pollContext();
-      } else if (p === "agy" || p === "cli") {
-        await invoke("set_provider", { provider: "AGY" });
-        setFeedback("Đã chuyển sang Antigravity CLI (agy).", "dot-ok");
-        await pollContext();
+        setFeedback(`Provider: ${currentBundle?.effectiveProvider || map[p]}`, "dot-ok");
       } else {
-        const cur = currentBundle?.provider === "GEMINIAPI" ? "Gemini API" : "agy CLI";
-        setFeedback(`Provider hiện tại: ${cur} — dùng /provider gemini hoặc /provider agy`, "dot-ok");
+        const cur = currentBundle?.effectiveProvider || "Auto";
+        const avail = (currentBundle?.detectedProviders || []).join(", ") || "chưa có";
+        setFeedback(`Đang dùng: ${cur} | Có sẵn: ${avail} — /provider auto|gemini|openai|claude|ollama|agy|claude-cli|gemini-cli|codex`, "dot-ok");
       }
+      return true;
+    }
+    case "/baseurl": {
+      const saved = await invoke("set_base_url", { baseUrl: arg || "default" });
+      setFeedback(`Base URL: ${saved}`, "dot-ok");
+      await pollContext();
+      return true;
+    }
+    case "/mcp": {
+      setFeedback("Đang cài MCP cho Claude Desktop & Antigravity Desktop...", "dot-busy");
+      const res = await invoke("install_mcp_for_desktop_apps");
+      setFeedback(res, "dot-ok");
       return true;
     }
     case "/model": {
@@ -641,13 +672,24 @@ async function openTableDialog() {
 
 async function openApiKeyDialog() {
   await pollContext();
-  el.providerSelect.value = currentBundle?.provider === "GEMINIAPI" ? "GEMINIAPI" : "AGY";
+  const prov = currentBundle?.provider || "AUTO";
+  el.providerSelect.value = prov;
   el.apikeyInput.value = "";
-  el.geminiModelInput.value = currentBundle?.geminiModel || "gemini-2.5-flash";
-  el.apikeyHint.textContent = currentBundle?.hasApiKey
-    ? `Key hiện tại: ${currentBundle.apiKeyMasked || "(env GEMINI_API_KEY)"}`
-    : "Chưa có key — lấy miễn phí tại aistudio.google.com";
-  await setWindowSize({ width: 560, height: 290 });
+  el.baseurlInput.value =
+    prov === "OLLAMA"
+      ? (currentBundle?.ollamaBaseUrl || "http://127.0.0.1:11434/v1")
+      : (currentBundle?.openaiBaseUrl || "https://api.openai.com/v1");
+  el.geminiModelInput.value =
+    prov === "OPENAI"
+      ? (currentBundle?.openaiModel || "gpt-4o-mini")
+      : prov === "CLAUDEAPI"
+        ? (currentBundle?.claudeModel || "claude-sonnet-4-20250514")
+        : prov === "OLLAMA"
+          ? (currentBundle?.ollamaModel || "qwen2.5-coder:7b")
+          : (currentBundle?.geminiModel || "gemini-2.5-flash");
+  const avail = (currentBundle?.detectedProviders || []).join(", ") || "chưa có";
+  el.apikeyHint.textContent = `Đang dùng: ${currentBundle?.effectiveProvider || "?"} | Có sẵn: ${avail}`;
+  await setWindowSize({ width: 560, height: 325 });
   el.apikeyDialog.showModal();
 }
 
@@ -665,13 +707,17 @@ el.apikeyDialog.addEventListener("close", async () => {
     try {
       const keyVal = el.apikeyInput.value.trim();
       const chosenProvider = el.providerSelect.value;
+      const baseUrlVal = el.baseurlInput.value.trim();
       const modelVal = el.geminiModelInput.value.trim();
+      await invoke("set_provider", { provider: chosenProvider });
       if (keyVal) {
         const masked = await invoke("set_api_key", { apiKey: keyVal });
-        setFeedback(`Đã lưu Gemini API Key (${masked}).`, "dot-ok");
+        setFeedback(`Đã lưu API Key (${masked}).`, "dot-ok");
       }
-      await invoke("set_provider", { provider: chosenProvider });
-      if (chosenProvider === "GEMINIAPI" && modelVal) {
+      if ((chosenProvider === "OPENAI" || chosenProvider === "OLLAMA") && baseUrlVal) {
+        await invoke("set_base_url", { baseUrl: baseUrlVal });
+      }
+      if (modelVal) {
         await invoke("set_model", { model: modelVal });
       }
       await pollContext();
