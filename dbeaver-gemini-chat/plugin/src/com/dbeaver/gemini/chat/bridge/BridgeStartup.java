@@ -81,7 +81,6 @@ public class BridgeStartup implements IStartup {
             if (activator != null) {
                 activator.setBridgeServer(server);
             }
-            Activator.logInfo("DBeaver Antigravity Bridge listening on 127.0.0.1:" + server.getPort());
         } catch (Exception e) {
             Activator.logError("Failed to start DBeaver Antigravity Bridge", e);
         }

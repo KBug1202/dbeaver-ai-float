@@ -1,8 +1,6 @@
 package com.dbeaver.gemini.chat;
 
 import com.dbeaver.gemini.chat.bridge.BridgeServer;
-import org.eclipse.core.runtime.IStatus;
-import org.eclipse.core.runtime.Status;
 import org.eclipse.ui.plugin.AbstractUIPlugin;
 import org.osgi.framework.BundleContext;
 
@@ -67,14 +65,10 @@ public class Activator extends AbstractUIPlugin {
     }
 
     public static void logInfo(String message) {
-        if (plugin != null) {
-            plugin.getLog().log(new Status(IStatus.INFO, PLUGIN_ID, message));
-        }
+        // Logging intentionally disabled to keep DBeaver .metadata/.log completely clean.
     }
 
     public static void logError(String message, Throwable t) {
-        if (plugin != null) {
-            plugin.getLog().log(new Status(IStatus.ERROR, PLUGIN_ID, message, t));
-        }
+        // Logging intentionally disabled to keep DBeaver .metadata/.log completely clean.
     }
 }

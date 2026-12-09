@@ -844,5 +844,9 @@ listen("agy-shot-error", async (event) => {
   const initialMode = await invoke("get_initial_mode");
   await applyUiMode(initialMode);
   await pollContext();
-  setInterval(pollContext, 2500);
+  setInterval(() => {
+    if (document.visibilityState === "visible") {
+      pollContext();
+    }
+  }, 2500);
 })();

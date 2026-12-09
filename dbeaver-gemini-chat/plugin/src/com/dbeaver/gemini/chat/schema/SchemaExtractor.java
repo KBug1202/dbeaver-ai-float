@@ -17,8 +17,10 @@ import org.jkiss.dbeaver.model.struct.DBSEntityReferrer;
 import org.jkiss.dbeaver.model.struct.DBSEntityType;
 import org.jkiss.dbeaver.model.struct.DBSObject;
 import org.jkiss.dbeaver.model.struct.DBSObjectContainer;
+import org.jkiss.dbeaver.model.struct.cache.DBSObjectCache;
 import org.jkiss.dbeaver.ui.editors.sql.SQLEditor;
 
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -170,9 +172,9 @@ public final class SchemaExtractor {
     private static void collectEntitiesAcrossDatabases(
             DBRProgressMonitor monitor,
             DBSObjectContainer root,
-            Map<String, DBSEntity> out) throws Exception {
-        Collection<? extends DBSObject> children = root.getChildren(monitor);
-        if (children == null) {
+            Map<String, DBSEntity> out) {
+        List<DBSObject> children = readCachedChildren(root);
+        if (children.isEmpty()) {
             return;
         }
         List<DBSObjectContainer> userDbs = new ArrayList<>();
@@ -213,12 +215,12 @@ public final class SchemaExtractor {
             DBSObjectContainer container,
             String prefix,
             Map<String, DBSEntity> out,
-            int depth) throws Exception {
+            int depth) {
         if (depth > 2 || out.size() >= 500) {
             return;
         }
-        Collection<? extends DBSObject> children = container.getChildren(monitor);
-        if (children == null) {
+        List<DBSObject> children = readCachedChildren(container);
+        if (children.isEmpty()) {
             return;
         }
 
@@ -258,24 +260,22 @@ public final class SchemaExtractor {
 
     private static String describeEntity(DBRProgressMonitor monitor, String tableName, DBSEntity entity) {
         try {
-            List<? extends DBSEntityAttribute> attrs = entity.getAttributes(monitor);
-            if (attrs == null || attrs.isEmpty()) {
+            List<DBSEntityAttribute> attrs = readCachedAttributes(entity);
+            if (attrs.isEmpty()) {
                 return tableName + "()";
             }
 
             Set<String> pkCols = new HashSet<>();
             try {
-                Collection<? extends DBSEntityConstraint> constraints = entity.getConstraints(monitor);
-                if (constraints != null) {
-                    for (DBSEntityConstraint c : constraints) {
-                        if (c.getConstraintType() == DBSEntityConstraintType.PRIMARY_KEY
-                                && c instanceof DBSEntityReferrer ref) {
-                            List<? extends DBSEntityAttributeRef> refs = ref.getAttributeReferences(monitor);
-                            if (refs != null) {
-                                for (DBSEntityAttributeRef ar : refs) {
-                                    if (ar.getAttribute() != null) {
-                                        pkCols.add(ar.getAttribute().getName());
-                                    }
+                List<DBSEntityConstraint> constraints = readCachedConstraints(entity);
+                for (DBSEntityConstraint c : constraints) {
+                    if (c.getConstraintType() == DBSEntityConstraintType.PRIMARY_KEY
+                            && c instanceof DBSEntityReferrer ref) {
+                        List<? extends DBSEntityAttributeRef> refs = ref.getAttributeReferences(monitor);
+                        if (refs != null) {
+                            for (DBSEntityAttributeRef ar : refs) {
+                                if (ar.getAttribute() != null) {
+                                    pkCols.add(ar.getAttribute().getName());
                                 }
                             }
                         }
@@ -286,30 +286,28 @@ public final class SchemaExtractor {
 
             Map<String, String> fkRefs = new HashMap<>();
             try {
-                Collection<? extends DBSEntityAssociation> assocs = entity.getAssociations(monitor);
-                if (assocs != null) {
-                    for (DBSEntityAssociation assoc : assocs) {
-                        DBSEntity target = assoc.getAssociatedEntity();
-                        if (target == null || !(assoc instanceof DBSEntityReferrer srcRef)) {
-                            continue;
-                        }
-                        List<? extends DBSEntityAttributeRef> srcCols = srcRef.getAttributeReferences(monitor);
-                        List<? extends DBSEntityAttributeRef> tgtCols = null;
-                        if (assoc.getReferencedConstraint() instanceof DBSEntityReferrer tgtRef) {
-                            tgtCols = tgtRef.getAttributeReferences(monitor);
-                        }
-                        if (srcCols != null) {
-                            for (int i = 0; i < srcCols.size(); i++) {
-                                DBSEntityAttribute srcAttr = srcCols.get(i).getAttribute();
-                                if (srcAttr == null) {
-                                    continue;
-                                }
-                                String targetSpec = target.getName();
-                                if (tgtCols != null && i < tgtCols.size() && tgtCols.get(i).getAttribute() != null) {
-                                    targetSpec = targetSpec + "." + tgtCols.get(i).getAttribute().getName();
-                                }
-                                fkRefs.put(srcAttr.getName(), targetSpec);
+                List<DBSEntityAssociation> assocs = readCachedAssociations(entity);
+                for (DBSEntityAssociation assoc : assocs) {
+                    DBSEntity target = assoc.getAssociatedEntity();
+                    if (target == null || !(assoc instanceof DBSEntityReferrer srcRef)) {
+                        continue;
+                    }
+                    List<? extends DBSEntityAttributeRef> srcCols = srcRef.getAttributeReferences(monitor);
+                    List<? extends DBSEntityAttributeRef> tgtCols = null;
+                    if (assoc.getReferencedConstraint() instanceof DBSEntityReferrer tgtRef) {
+                        tgtCols = tgtRef.getAttributeReferences(monitor);
+                    }
+                    if (srcCols != null) {
+                        for (int i = 0; i < srcCols.size(); i++) {
+                            DBSEntityAttribute srcAttr = srcCols.get(i).getAttribute();
+                            if (srcAttr == null) {
+                                continue;
                             }
+                            String targetSpec = target.getName();
+                            if (tgtCols != null && i < tgtCols.size() && tgtCols.get(i).getAttribute() != null) {
+                                targetSpec = targetSpec + "." + tgtCols.get(i).getAttribute().getName();
+                            }
+                            fkRefs.put(srcAttr.getName(), targetSpec);
                         }
                     }
                 }
@@ -343,6 +341,156 @@ public final class SchemaExtractor {
             return sb.toString();
         } catch (Exception e) {
             return tableName + "()";
+        }
+    }
+
+    /**
+     * Zero-DB-Touch: reads ONLY already-cached child objects from DBeaver's in-memory DBSObjectCache.
+     * Never calls getChildren(monitor) or getAllObjects(monitor, ...), so 0 SQL queries are sent.
+     */
+    private static List<DBSObject> readCachedChildren(DBSObject container) {
+        if (container == null) {
+            return Collections.emptyList();
+        }
+        String[] cacheGetters = {
+                "getTableCache", "getCatalogCache", "getSchemaCache",
+                "getDatabaseCache", "getObjectsCache", "getChildCache",
+                "getObjectCache", "getCache"
+        };
+        List<DBSObject> out = new ArrayList<>();
+        Set<DBSObject> seen = new HashSet<>();
+        for (String name : cacheGetters) {
+            Object cacheObj = invokeNoArg(container, name);
+            if (cacheObj instanceof DBSObjectCache<?, ?> cache) {
+                try {
+                    List<?> cached = cache.getCachedObjects();
+                    if (cached != null) {
+                        for (Object item : cached) {
+                            if (item instanceof DBSObject obj && seen.add(obj)) {
+                                out.add(obj);
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Zero-DB-Touch: reads ONLY already-cached columns from DBeaver's RAM cache.
+     */
+    private static List<DBSEntityAttribute> readCachedAttributes(DBSEntity entity) {
+        if (entity == null) {
+            return Collections.emptyList();
+        }
+        List<DBSEntityAttribute> out = new ArrayList<>();
+        Object direct = invokeNoArg(entity, "getCachedAttributes");
+        if (direct instanceof Collection<?> col) {
+            for (Object item : col) {
+                if (item instanceof DBSEntityAttribute attr) {
+                    out.add(attr);
+                }
+            }
+            if (!out.isEmpty()) {
+                return out;
+            }
+        }
+        Object structCache = invokeNoArg(entity, "getCache");
+        for (Object item : readChildrenCacheObjects(structCache, entity)) {
+            if (item instanceof DBSEntityAttribute attr) {
+                out.add(attr);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Zero-DB-Touch: reads ONLY already-cached constraints (e.g. PKs) from DBeaver's RAM cache.
+     */
+    private static List<DBSEntityConstraint> readCachedConstraints(DBSEntity entity) {
+        if (entity == null) {
+            return Collections.emptyList();
+        }
+        List<DBSEntityConstraint> out = new ArrayList<>();
+        DBSObject parent = entity.getParentObject();
+        if (parent != null) {
+            for (String getter : new String[]{"getUniqueKeyCache", "getConstraintCache"}) {
+                Object cache = invokeNoArg(parent, getter);
+                for (Object item : readChildrenCacheObjects(cache, entity)) {
+                    if (item instanceof DBSEntityConstraint c) {
+                        out.add(c);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Zero-DB-Touch: reads ONLY already-cached foreign key associations from DBeaver's RAM cache.
+     */
+    private static List<DBSEntityAssociation> readCachedAssociations(DBSEntity entity) {
+        if (entity == null) {
+            return Collections.emptyList();
+        }
+        List<DBSEntityAssociation> out = new ArrayList<>();
+        Object fkCache = invokeNoArg(entity, "getForeignKeyCache");
+        if (fkCache instanceof DBSObjectCache<?, ?> cache) {
+            try {
+                List<?> cached = cache.getCachedObjects();
+                if (cached != null) {
+                    for (Object item : cached) {
+                        if (item instanceof DBSEntityAssociation a) {
+                            out.add(a);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (out.isEmpty() && entity.getParentObject() != null) {
+            Object parentFkCache = invokeNoArg(entity.getParentObject(), "getForeignKeyCache");
+            for (Object item : readChildrenCacheObjects(parentFkCache, entity)) {
+                if (item instanceof DBSEntityAssociation a) {
+                    out.add(a);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static List<?> readChildrenCacheObjects(Object structCache, Object owner) {
+        if (structCache == null || owner == null) {
+            return Collections.emptyList();
+        }
+        try {
+            for (Method m : structCache.getClass().getMethods()) {
+                if ("getChildrenCache".equals(m.getName()) && m.getParameterCount() == 1) {
+                    if (m.getParameterTypes()[0].isInstance(owner)) {
+                        Object nested = m.invoke(structCache, owner);
+                        if (nested instanceof DBSObjectCache<?, ?> oc) {
+                            List<?> cached = oc.getCachedObjects();
+                            return cached != null ? cached : Collections.emptyList();
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return Collections.emptyList();
+    }
+
+    private static Object invokeNoArg(Object target, String methodName) {
+        if (target == null) {
+            return null;
+        }
+        try {
+            Method m = target.getClass().getMethod(methodName);
+            return m.invoke(target);
+        } catch (Exception ignored) {
+            return null;
         }
     }
 
