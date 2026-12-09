@@ -28,7 +28,9 @@
    git clone https://github.com/KBug1202/dbeaver-ai-float.git
    cd dbeaver-ai-float/antigravity-float/src-tauri && cargo build --release
    ```
-3. *(Optional — DBeaver only, requires JDK 21)* `cd dbeaver-gemini-chat && ./scripts/install.sh`.
+3. **Set up Linux global hotkeys**: Linux does not auto-register global hotkeys — bind your preferred shortcuts in your WM/DE (**Hyprland** `keybinds.lua` below, **GNOME** *Settings → Keyboard → Custom Shortcuts*, **KDE** *System Settings → Shortcuts*, or **Sway/i3**) to the CLI flags:
+   - `antigravity-float --toggle` (Popup) · `--ghost` (Ghost) · `--invisible` (Translucent) · `--shot` (Region screenshot) · `--shot-full` (Full screenshot)
+4. *(Optional — DBeaver only, requires JDK 21)* `cd dbeaver-gemini-chat && ./scripts/install.sh`.
 
 <details>
 <summary><strong>Hyprland window rules &amp; keybinds (settings.lua / keybinds.lua)</strong></summary>
@@ -88,14 +90,17 @@ hl.bind(mainMod .. " + SHIFT + Z", hl.dsp.exec_cmd("$HOME/.local/bin/agy-float -
 
 ## Hotkeys & Core Commands
 
-| Action | Linux (Hyprland) | Windows |
-| :--- | :--- | :--- |
-| Compact Popup | `Super + Shift + A` | `Ctrl + Alt + 1` |
-| Ghost Line (frameless) | `Super + Shift + S` | `Ctrl + Alt + 2` |
-| Translucent Mode | `Super + Shift + D` | `Ctrl + Alt + 3` |
-| Region Screenshot → Bottom-Right Answer | `Super + Shift + X` | `Ctrl + Alt + 4` |
-| Full-Screen Screenshot → Bottom-Right Answer | `Super + Shift + Z` | `Ctrl + Alt + 5` |
-| Hide immediately | `Esc` | `Esc` |
+> [!TIP]
+> **Turn on Do Not Disturb / disable OS notifications** (Windows *Do Not Disturb*, GNOME/KDE *DND*, or pause `swaync`/`mako`/`dunst`) so desktop notification popups never overlap the bottom-right slide-up answer overlay.
+
+| Action | Linux CLI Flag *(bind in WM/DE)* | Hyprland Example | Windows *(built-in)* |
+| :--- | :--- | :--- | :--- |
+| Compact Popup | `--toggle` | `Super + Shift + A` | `Ctrl + Alt + 1` |
+| Ghost Line (frameless) | `--ghost` | `Super + Shift + S` | `Ctrl + Alt + 2` |
+| Translucent Mode | `--invisible` | `Super + Shift + D` | `Ctrl + Alt + 3` |
+| Region Screenshot → Bottom-Right Answer | `--shot` | `Super + Shift + X` | `Ctrl + Alt + 4` |
+| Full-Screen Screenshot → Bottom-Right Answer | `--shot-full` | `Super + Shift + Z` | `Ctrl + Alt + 5` |
+| Hide immediately | `Esc` | `Esc` | `Esc` |
 
 | Command | Action |
 | :--- | :--- |
