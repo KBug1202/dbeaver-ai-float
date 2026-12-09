@@ -59,3 +59,25 @@ cargo test
 cargo build --release
 ```
 Binary xuất ra tại `antigravity-float/src-tauri/target/release/antigravity-float` (hoặc `.exe` trên Windows).
+
+## Theme Sync
+
+Gõ `/theme <giá trị>` để đồng bộ giao diện thanh nổi với IDE:
+`auto` | `dbeaver-dark` | `dbeaver-light` | `datagrip` | `vscode` | `pgadmin` | `bg <màu>` | `border <màu>` | `radius <px>` | `reset`.
+
+## Chấm chỉ báo đơn sắc (góc trên bên phải)
+
+Ở chế độ **Ghost** và **Invisible**, một chấm đơn sắc nhỏ ở góc trên bên phải cho biết thanh nổi đang hoạt động.
+
+## Phím tắt
+
+| Chế độ | Linux (Hyprland) | Windows (tích hợp sẵn) |
+|---|---|---|
+| Popup (`--toggle`) | `Super+Shift+A` | `Ctrl+Alt+1` |
+| Ghost (`--ghost`) | `Super+Shift+S` | `Ctrl+Alt+2` |
+| Invisible (`--invisible`) | `Super+Shift+D` | `Ctrl+Alt+3` |
+
+## Tải về & build
+
+- Tải `antigravity-float-windows-x64.exe`, bộ cài `*-setup.exe`, binary Linux `antigravity-float-linux-x86_64` / `.deb` và `dbeaver-bridge-plugin.zip` từ trang **GitHub Releases**.
+- Build local trên Windows: `.\scripts\build-windows.ps1` (kết quả trong `dist/windows/`).

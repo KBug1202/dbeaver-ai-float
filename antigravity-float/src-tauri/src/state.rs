@@ -82,6 +82,52 @@ pub struct ChatSettings {
     pub api_key: String,
     #[serde(default = "default_gemini_model")]
     pub gemini_model: String,
+    #[serde(default)]
+    pub theme: ThemeConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemePalette {
+    pub source: String,
+    pub is_dark: bool,
+    pub bg: String,
+    pub surface: String,
+    pub border: String,
+    pub border_focus: String,
+    pub text: String,
+    pub muted: String,
+    pub accent: String,
+    pub ok: String,
+    pub radius_px: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeConfig {
+    #[serde(default = "default_theme_preset")]
+    pub preset: String,
+    #[serde(default)]
+    pub bg_override: Option<String>,
+    #[serde(default)]
+    pub border_override: Option<String>,
+    #[serde(default)]
+    pub radius_override: Option<u32>,
+}
+
+fn default_theme_preset() -> String {
+    "auto".to_string()
+}
+
+impl Default for ThemeConfig {
+    fn default() -> Self {
+        Self {
+            preset: default_theme_preset(),
+            bg_override: None,
+            border_override: None,
+            radius_override: None,
+        }
+    }
 }
 
 fn default_timeout() -> u64 {
@@ -123,6 +169,7 @@ impl Default for ChatSettings {
             provider: AiProvider::Agy,
             api_key: String::new(),
             gemini_model: default_gemini_model(),
+            theme: ThemeConfig::default(),
         }
     }
 }

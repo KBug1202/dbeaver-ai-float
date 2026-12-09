@@ -2,6 +2,7 @@ package com.dbeaver.gemini.chat;
 
 import com.dbeaver.gemini.chat.bridge.BridgeServer;
 import com.dbeaver.gemini.chat.editor.GuidedTypingEngine;
+import com.dbeaver.gemini.chat.schema.ThemeExtractor;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -36,6 +37,7 @@ public class PluginUnitTests {
     }
 
     public static void main(String[] args) throws Exception {
+        testThemeExtractor();
         testBridgeServerLifecycleAndAuth();
         testGuidedBasicWrongKeys();
         testGuidedMultilineIndentAndMidlineEnter();
@@ -46,6 +48,21 @@ public class PluginUnitTests {
         testGuidedAppendAndReplaceFirstKey();
         testGuidedDisarmMidway();
         System.out.println("ALL BRIDGE & GUIDED TYPING TESTS PASSED (" + passed + " assertions)");
+    }
+
+    private static void testThemeExtractor() {
+        assertEquals("#0a0b0c", ThemeExtractor.toHex(10, 11, 12), "toHex");
+        assertEquals("#ffffff", ThemeExtractor.toHex(300, 255, 999), "toHex clamp");
+        assertTrue(ThemeExtractor.isDarkRgb(47, 47, 47), "dark");
+        assertTrue(!ThemeExtractor.isDarkRgb(255, 255, 255), "light");
+        com.google.gson.JsonObject t = ThemeExtractor.extract(null);
+        assertEquals("dbeaver-fallback", t.get("source").getAsString(), "fallback source");
+        assertEquals("#2f2f2f", t.get("bg").getAsString(), "fallback bg");
+        assertEquals("#242424", t.get("surface").getAsString(), "fallback surface");
+        assertEquals("#4a4a4a", t.get("border").getAsString(), "fallback border");
+        assertEquals("#739eca", t.get("accent").getAsString(), "fallback accent");
+        assertEquals("#669768", t.get("ok").getAsString(), "fallback ok");
+        assertEquals(6, t.get("radiusPx").getAsInt(), "radius");
     }
 
     private static void testBridgeServerLifecycleAndAuth() throws Exception {

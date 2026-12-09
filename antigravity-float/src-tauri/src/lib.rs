@@ -5,6 +5,7 @@ mod gemini_api;
 mod prompt;
 mod single_instance;
 mod state;
+mod theme;
 
 use adapters::{AdapterRegistry, TargetContext, TargetDescriptor};
 use agy::AgyClient;
@@ -20,7 +21,7 @@ use serde::Serialize;
 use serde_json::json;
 use state::{
     data_dir, load_session, load_settings, mask_api_key, sanitize_key, save_session, save_settings,
-    AiProvider, ChatSettings, DeliveryMode, InsertMode, OutputRoute,
+    AiProvider, ChatSettings, DeliveryMode, InsertMode, OutputRoute, ThemePalette,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -55,6 +56,7 @@ struct ContextBundle {
     has_api_key: bool,
     api_key_masked: String,
     gemini_model: String,
+    theme: ThemePalette,
 }
 
 #[derive(Debug, Serialize)]
@@ -123,6 +125,93 @@ fn move_screenshot_into_cwd(src: &Path, cli_cwd: &Path) -> Result<PathBuf, Strin
     Ok(dst)
 }
 
+/// Show the tiny monochrome indicator dot when the main bar is ghost/invisible/hidden.
+fn set_indicator(app: &AppHandle, state: &str) {
+    let mode = app
+        .try_state::<Arc<AppState>>()
+        .and_then(|s| s.current_mode.lock().ok().map(|m| m.clone()))
+        .unwrap_or_default();
+    let main_hidden = app
+        .get_webview_window("main")
+        .and_then(|w| w.is_visible().ok())
+        .map(|v| !v)
+        .unwrap_or(false);
+    if !(mode == "ghost" || mode == "invisible" || main_hidden) {
+        return;
+    }
+    if let Some(ind) = app.get_webview_window("indicator") {
+        position_indicator(&ind);
+        let _ = ind.show();
+        let _ = ind.eval(&format!(
+            "window.__setIndicator && window.__setIndicator('{}')",
+            state.replace('\'', "")
+        ));
+    }
+}
+
+fn position_indicator(ind: &tauri::WebviewWindow) {
+    if let Ok(Some(mon)) = ind.primary_monitor() {
+        let size = mon.size();
+        let pos = mon.position();
+        let x = pos.x + size.width as i32 - 24;
+        let _ = ind.set_position(tauri::PhysicalPosition::new(x, pos.y + 14));
+    }
+}
+
+#[tauri::command]
+fn set_theme_config(
+    action: String,
+    value: String,
+    app_state: State<'_, Arc<AppState>>,
+) -> Result<String, String> {
+    let base = data_dir();
+    let mut guard = app_state.settings.lock().map_err(|e| e.to_string())?;
+    let v = value.trim().to_lowercase();
+    let msg = match action.trim().to_lowercase().as_str() {
+        "auto" => {
+            guard.theme.preset = "auto".into();
+            "auto".to_string()
+        }
+        "preset" => {
+            if !theme::PRESETS.contains(&v.as_str()) {
+                return Err(format!("Preset không hợp lệ. Dùng: {}", theme::PRESETS.join(", ")));
+            }
+            guard.theme.preset = v.clone();
+            v
+        }
+        p if theme::PRESETS.contains(&p) => {
+            guard.theme.preset = p.to_string();
+            p.to_string()
+        }
+        "bg" => {
+            if !theme::is_hex_color(&v) {
+                return Err("Màu không hợp lệ (ví dụ #2f2f2f).".into());
+            }
+            guard.theme.bg_override = Some(v.clone());
+            v
+        }
+        "border" => {
+            if !theme::is_hex_color(&v) {
+                return Err("Màu không hợp lệ (ví dụ #4a4a4a).".into());
+            }
+            guard.theme.border_override = Some(v.clone());
+            v
+        }
+        "radius" => {
+            let px: u32 = v.trim_end_matches("px").parse().map_err(|_| "Radius phải là số px (0-24).".to_string())?;
+            guard.theme.radius_override = Some(px.min(24));
+            px.min(24).to_string()
+        }
+        "reset" => {
+            guard.theme = state::ThemeConfig::default();
+            "reset".to_string()
+        }
+        other => return Err(format!("Lệnh theme không hợp lệ: {other}")),
+    };
+    save_settings(&base, &guard)?;
+    Ok(msg)
+}
+
 #[tauri::command]
 fn list_targets(app_state: State<'_, Arc<AppState>>) -> Vec<TargetDescriptor> {
     app_state.registry.list()
@@ -166,6 +255,7 @@ async fn poll_target_context(
             has_api_key: gemini_api::resolve_api_key(&settings).is_some(),
             api_key_masked: mask_api_key(&settings.api_key),
             gemini_model: settings.gemini_model.clone(),
+            theme: theme::resolve(ctx.theme.as_ref(), &settings.theme),
             context: ctx,
         })
     })
@@ -175,11 +265,15 @@ async fn poll_target_context(
 
 #[tauri::command]
 async fn send_prompt(
+    app: AppHandle,
     target_id: String,
     raw_prompt: String,
     dbeaver_focused_hint: Option<bool>,
     app_state: State<'_, Arc<AppState>>,
 ) -> Result<SendResponse, String> {
+    set_indicator(&app, "busy");
+    let app_ind = app.clone();
+    let result = (async move {
     let state = Arc::clone(&app_state);
     tauri::async_runtime::spawn_blocking(move || {
         let trimmed = raw_prompt.trim();
@@ -395,6 +489,10 @@ async fn send_prompt(
     })
     .await
     .map_err(|e| e.to_string())?
+    })
+    .await;
+    set_indicator(&app_ind, if result.is_ok() { "ready" } else { "error" });
+    result
 }
 
 fn execute_screenshot_prompt(
@@ -646,13 +744,16 @@ async fn capture_and_send_screenshot(
                     let _ = w.set_focus();
                     let _ = w.emit("agy-shot-sending", json!({ "mode": mode }));
                 }
-                execute_screenshot_prompt(
+                set_indicator(&app, "busy");
+                let r = execute_screenshot_prompt(
                     &state,
                     &target_id,
                     &shot_path,
                     &custom_prompt,
                     dbeaver_focused,
-                )
+                );
+                set_indicator(&app, if r.is_ok() { "ready" } else { "error" });
+                r
             }
             Err(CaptureError::Cancelled) => {
                 if was_visible {
@@ -680,12 +781,16 @@ async fn capture_and_send_screenshot(
 
 #[tauri::command]
 async fn send_captured_screenshot(
+    app: AppHandle,
     target_id: String,
     image_path: String,
     custom_prompt: String,
     dbeaver_focused: Option<bool>,
     app_state: State<'_, Arc<AppState>>,
 ) -> Result<SendResponse, String> {
+    set_indicator(&app, "busy");
+    let app_ind = app.clone();
+    let result = (async move {
     let state = Arc::clone(&app_state);
     tauri::async_runtime::spawn_blocking(move || {
         let path = PathBuf::from(image_path);
@@ -693,6 +798,10 @@ async fn send_captured_screenshot(
     })
     .await
     .map_err(|e| e.to_string())?
+    })
+    .await;
+    set_indicator(&app_ind, if result.is_ok() { "ready" } else { "error" });
+    result
 }
 
 #[tauri::command]
@@ -951,6 +1060,44 @@ fn spawn_hotkey_capture(handle: AppHandle, base: PathBuf, capture_mode: CaptureM
     });
 }
 
+#[cfg(windows)]
+fn register_windows_hotkeys(app: &AppHandle) {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+    let _ = app.plugin(tauri_plugin_global_shortcut::Builder::new().build());
+    for (combo, cmd) in [
+        ("Ctrl+Alt+1", "popup"),
+        ("Ctrl+Alt+2", "ghost"),
+        ("Ctrl+Alt+3", "invisible"),
+    ] {
+        let handle = app.clone();
+        let cmd = cmd.to_string();
+        // Ignore errors (e.g. combo already taken by another app).
+        let _ = app
+            .global_shortcut()
+            .on_shortcut(combo, move |_, _, ev| {
+                if ev.state() == ShortcutState::Pressed {
+                    apply_mode(&handle, &cmd);
+                }
+            });
+    }
+}
+
+/// Toggle/switch the main window mode (shared by ctl listener and hotkeys).
+fn apply_mode(handle: &AppHandle, req_cmd: &str) {
+    let Some(win) = handle.get_webview_window("main") else { return };
+    let Some(state) = handle.try_state::<Arc<AppState>>() else { return };
+    let visible = win.is_visible().unwrap_or(true);
+    let mut mode_guard = state.current_mode.lock().unwrap();
+    if visible && *mode_guard == req_cmd {
+        let _ = win.hide();
+    } else {
+        *mode_guard = req_cmd.to_string();
+        let _ = win.show();
+        let _ = win.set_focus();
+        let _ = win.emit("agy-mode", req_cmd.to_string());
+    }
+}
+
 pub fn run() {
     let base = data_dir();
     let args: Vec<String> = std::env::args().collect();
@@ -1006,6 +1153,19 @@ pub fn run() {
                 spawn_hotkey_capture(app.handle().clone(), base_for_setup.clone(), cap_mode);
             }
 
+            if let Some(ind) = app.get_webview_window("indicator") {
+                let _ = ind.set_content_protected(true);
+                let _ = ind.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+                #[cfg(windows)]
+                {
+                    let _ = ind.set_ignore_cursor_events(true);
+                }
+                position_indicator(&ind);
+            }
+
+            #[cfg(windows)]
+            register_windows_hotkeys(app.handle());
+
             let handle = app.handle().clone();
             let base_for_ctl = base_for_setup.clone();
             single_instance::start_ctl_listener(&base_for_setup, move |req_cmd| {
@@ -1049,7 +1209,8 @@ pub fn run() {
             set_model,
             set_typing_speed,
             test_cli,
-            get_initial_mode
+            get_initial_mode,
+            set_theme_config
         ])
         .run(tauri::generate_context!())
         .expect("error while running Antigravity Float");

@@ -46,6 +46,7 @@ impl DBeaverAdapter {
             tables: Vec::new(),
             table_count: 0,
             status_hint: hint.to_string(),
+            theme: None,
         }
     }
 }
@@ -131,6 +132,9 @@ impl TargetAdapter for DBeaverAdapter {
             tables,
             table_count,
             status_hint,
+            theme: val
+                .get("theme")
+                .and_then(|t| serde_json::from_value::<crate::state::ThemePalette>(t.clone()).ok()),
         }
     }
 

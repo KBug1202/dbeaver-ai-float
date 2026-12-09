@@ -1,0 +1,82 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install tauri-cli
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Test
+        working-directory: antigravity-float/src-tauri
+        run: cargo test
+      - name: Build release
+        working-directory: antigravity-float/src-tauri
+        run: |
+          cargo build --release
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE/release-assets" | Out-Null
+          Copy-Item target/release/antigravity-float.exe "$env:GITHUB_WORKSPACE/release-assets/antigravity-float-windows-x64.exe"
+      - name: Build NSIS installer
+        working-directory: antigravity-float/src-tauri
+        run: |
+          cargo tauri build --bundles nsis
+          Copy-Item target/release/bundle/nsis/*-setup.exe "$env:GITHUB_WORKSPACE/release-assets/"
+      - name: Package DBeaver plugin
+        run: |
+          Get-ChildItem dbeaver-gemini-chat -Force | Where-Object { $_.Name -ne 'build' } |
+            Compress-Archive -DestinationPath release-assets/dbeaver-bridge-plugin.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assets-windows
+          path: release-assets
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install tauri-cli
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Test
+        working-directory: antigravity-float/src-tauri
+        run: cargo test
+      - name: Build release
+        working-directory: antigravity-float/src-tauri
+        run: |
+          cargo build --release
+          mkdir -p "$GITHUB_WORKSPACE/release-assets"
+          cp target/release/antigravity-float "$GITHUB_WORKSPACE/release-assets/antigravity-float-linux-x86_64"
+      - name: Build deb
+        working-directory: antigravity-float/src-tauri
+        run: |
+          cargo tauri build --bundles deb
+          cp target/release/bundle/deb/*.deb "$GITHUB_WORKSPACE/release-assets/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assets-linux
+          path: release-assets
+
+  publish-release:
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-assets
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
+          files: all-assets/**

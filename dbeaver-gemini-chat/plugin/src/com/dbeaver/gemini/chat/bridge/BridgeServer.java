@@ -5,6 +5,7 @@ import com.dbeaver.gemini.chat.editor.EditorDeliveryManager;
 import com.dbeaver.gemini.chat.editor.SqlEditorBridge;
 import com.dbeaver.gemini.chat.schema.SchemaExtractor;
 import com.dbeaver.gemini.chat.schema.SchemaInfo;
+import com.dbeaver.gemini.chat.schema.ThemeExtractor;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;

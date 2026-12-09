@@ -19,3 +19,6 @@ ureq = { version = "2", features = ["json"] }
 sha2 = "0.10"
 regex = "1"
 dirs = "5"
+
+[target.'cfg(windows)'.dependencies]
+tauri-plugin-global-shortcut = "2"

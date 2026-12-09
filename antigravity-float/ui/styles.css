@@ -1,12 +1,16 @@
 :root {
-  --bg: #15171c;
-  --surface: #1d2028;
+  --bg: #2f2f2f;
+  --surface: #242424;
   --surface-hover: #262a35;
-  --border: #2c3240;
+  --border: #4a4a4a;
   --text: #e6ebf5;
   --muted: #848ea3;
   --accent: #7aa2f7;
   --ok: #9ece6a;
+  --border-focus: #739eca;
+  --radius: 6px;
+  --ghost-text: #f0f4ff;
+  --ghost-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.75);
   --warn: #e0af68;
   --err: #f7768e;
 }
@@ -36,8 +40,9 @@ html, body {
   padding: 6px 10px 5px;
   gap: 5px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: calc(var(--radius) * 2);
   background: var(--bg);
+  transition: background-color 150ms ease, border-color 150ms ease, border-radius 150ms ease;
 }
 
 /* Transparent frameless Ghost Text mode (Super + Shift + S) */
@@ -59,13 +64,13 @@ body.mode-ghost #prompt-input {
   border: none;
   border-radius: 0;
   padding: 4px 4px;
-  color: #f0f4ff;
+  color: var(--ghost-text);
   caret-color: var(--accent);
   font-size: 14px;
   font-weight: 500;
   line-height: 1.4;
   white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.75);
+  text-shadow: var(--ghost-shadow);
   overflow: hidden;
 }
 
@@ -340,10 +345,10 @@ body.mode-ghost .answer-content {
   border-radius: 0;
   padding: 4px 4px;
   max-height: 310px;
-  color: #f0f4ff;
+  color: var(--ghost-text);
   font-size: 13px;
   font-weight: 500;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.8);
+  text-shadow: var(--ghost-shadow);
 }
 
 /* Native Dialog for /tables */
@@ -459,3 +464,6 @@ dialog::backdrop {
   border: none;
   font-weight: 700;
 }
+
+#prompt-input:focus { border-color: var(--border-focus); }
+:root, .floating-bar, #prompt-input { transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }

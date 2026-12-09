@@ -1,6 +1,6 @@
 pub mod dbeaver;
 
-use crate::state::{DeliveryMode, InsertMode};
+use crate::state::{DeliveryMode, InsertMode, ThemePalette};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -26,6 +26,8 @@ pub struct TargetContext {
     pub tables: Vec<String>,
     pub table_count: usize,
     pub status_hint: String,
+    #[serde(default)]
+    pub theme: Option<ThemePalette>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

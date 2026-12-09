@@ -244,10 +244,50 @@ function formatRouteLabel(route) {
   return "Auto";
 }
 
+function applyTheme(t) {
+  if (!t) return;
+  const r = document.documentElement.style;
+  r.setProperty("--bg", t.bg);
+  r.setProperty("--surface", t.surface);
+  r.setProperty("--border", t.border);
+  r.setProperty("--border-focus", t.borderFocus);
+  r.setProperty("--text", t.text);
+  r.setProperty("--muted", t.muted);
+  r.setProperty("--accent", t.accent);
+  r.setProperty("--ok", t.ok);
+  r.setProperty("--radius", `${t.radiusPx}px`);
+  if (t.isDark) {
+    r.setProperty("--ghost-text", "#f0f4ff");
+    r.setProperty("--ghost-shadow", "0 1px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.75)");
+  } else {
+    r.setProperty("--ghost-text", "#14161a");
+    r.setProperty("--ghost-shadow", "0 1px 3px rgba(255, 255, 255, 0.95), 0 0 8px rgba(255, 255, 255, 0.8)");
+  }
+}
+
+async function handleThemeCommand(arg) {
+  const parts = arg.trim().split(/\s+/).filter(Boolean);
+  const sub = (parts[0] || "").toLowerCase();
+  const val = parts[1] || "";
+  if (!sub) {
+    setFeedback(`Theme: ${currentBundle?.theme?.source || "?"} — /theme auto|dbeaver-dark|dbeaver-light|datagrip|vscode|pgadmin|neutral-dark|neutral-light|bg <#hex>|border <#hex>|radius <px>|reset`, "dot-ok");
+    return;
+  }
+  try {
+    const action = ["bg", "border", "radius"].includes(sub) ? sub : sub === "reset" ? "reset" : sub;
+    const saved = await invoke("set_theme_config", { action, value: val });
+    setFeedback(`Đã đặt theme: ${saved}`, "dot-ok");
+    await pollContext();
+  } catch (e) {
+    setFeedback(String(e), "dot-err");
+  }
+}
+
 async function pollContext() {
   try {
     const bundle = await invoke("poll_target_context", { targetId: currentTargetId });
     currentBundle = bundle;
+    applyTheme(bundle.theme);
     const ctx = bundle.context;
     promptHistory = bundle.promptHistory || [];
 
@@ -348,6 +388,9 @@ async function handleSlashCommand(raw) {
       return true;
     case "/full":
       await triggerScreenshot("full", arg);
+      return true;
+    case "/theme":
+      await handleThemeCommand(arg);
       return true;
     case "/inline":
       await invoke("set_output_route", { route: "INLINE" });
