@@ -1,0 +1,21 @@
+[package]
+name = "antigravity-float"
+version = "1.0.0"
+description = "Always-on-top draggable Antigravity CLI floating bar with extensible target adapters (DBeaver & more)"
+edition = "2021"
+
+[lib]
+name = "antigravity_float_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", features = ["json"] }
+sha2 = "0.10"
+regex = "1"
+dirs = "5"

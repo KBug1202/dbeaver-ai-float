@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Float</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="mode-ghost">
+  <!-- Zero-button ultra-minimal floating bar -->
+  <main class="floating-bar">
+    <header class="status-strip" data-tauri-drag-region>
+      <div class="strip-left" data-tauri-drag-region>
+        <span id="status-dot" class="status-dot dot-idle" data-tauri-drag-region></span>
+        <span id="meta-text" class="meta-text" data-tauri-drag-region>DBeaver · Đang kết nối...</span>
+      </div>
+      <span class="hint-text" data-tauri-drag-region>Super+Shift+A/S/X/Z · Esc · /help</span>
+    </header>
+
+    <textarea
+      id="prompt-input"
+      rows="2"
+      placeholder="Nhập yêu cầu (Enter gửi, /ss chụp vùng, /full toàn màn hình, /help xem lệnh)"
+      autofocus
+    ></textarea>
+
+    <footer id="feedback-line" class="feedback-line" data-tauri-drag-region>Sẵn sàng</footer>
+
+    <section id="answer-panel" class="answer-panel" hidden>
+      <div class="answer-header" data-tauri-drag-region>
+        <span class="answer-title" data-tauri-drag-region>Trả lời · Ctrl+Shift+C copy · Esc ẩn</span>
+        <span class="copy">
+          <button
+            type="button"
+            id="copy-answer-btn"
+            class="copy-button"
+            command="--copy"
+            commandfor="answer-content"
+            aria-label="Sao chép câu trả lời"
+          >Copy</button>
+          <span class="tip" role="status"></span>
+        </span>
+      </div>
+      <pre id="answer-content" class="answer-content" tabindex="0"></pre>
+    </section>
+  </main>
+
+  <span id="ghost-measure" class="ghost-measure" aria-hidden="true"></span>
+
+  <!-- On-demand keyboard-friendly Table Selector via /tables -->
+  <dialog id="table-dialog" aria-labelledby="table-dialog-title">
+    <form method="dialog" class="dialog-form">
+      <div id="table-dialog-title" class="dialog-title">Chọn bảng Schema (Enter lưu · Esc đóng)</div>
+      <input type="search" id="table-search" class="dialog-input" placeholder="Tìm tên bảng..." autofocus />
+      <div id="table-list" class="table-list"></div>
+      <div class="dialog-footer">
+        <span class="dialog-hint">Bỏ chọn tất cả = nạp tối đa 60 bảng đầu</span>
+        <div class="dialog-actions">
+          <button type="submit" value="cancel" class="chip-btn">Esc</button>
+          <button type="submit" value="save" class="primary-btn">Lưu</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- On-demand keyboard-friendly API Key & Provider dialog via /apikey -->
+  <dialog id="apikey-dialog" aria-labelledby="apikey-dialog-title">
+    <form method="dialog" class="dialog-form">
+      <div id="apikey-dialog-title" class="dialog-title">API Key &amp; Provider (Enter lưu · Esc đóng)</div>
+      <select id="provider-select" class="dialog-input" aria-label="AI Provider">
+        <option value="GEMINIAPI">Google Gemini API Key</option>
+        <option value="AGY">Antigravity CLI (agy)</option>
+      </select>
+      <input type="password" id="apikey-input" class="dialog-input" placeholder="Dán Google Gemini API Key (AIza...) — để trống giữ nguyên" autofocus />
+      <input type="text" id="gemini-model-input" class="dialog-input" placeholder="Model Gemini (mặc định: gemini-2.5-flash)" />
+      <div class="dialog-footer">
+        <span id="apikey-hint" class="dialog-hint">Lưu cục bộ tại settings.json (không bao giờ lên Git)</span>
+        <div class="dialog-actions">
+          <button type="submit" value="cancel" class="chip-btn">Esc</button>
+          <button type="submit" value="save" class="primary-btn">Lưu</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

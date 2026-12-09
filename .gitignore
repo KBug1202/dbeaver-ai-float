@@ -1,0 +1,24 @@
+# Build outputs
+**/target/
+**/build/
+*.jar
+*.class
+*.log
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Local runtime state & secrets (NEVER commit)
+settings.json
+dbeaver-bridge.json
+float-ctl.json
+.env
+.env.*
+cli-cwd/
+sessions/
+screenshots/

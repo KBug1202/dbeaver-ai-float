@@ -1,0 +1,21 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: Gemini SQL Chat for DBeaver
+Bundle-SymbolicName: com.dbeaver.gemini.chat;singleton:=true
+Bundle-Version: 1.0.0
+Bundle-Activator: com.dbeaver.gemini.chat.Activator
+Bundle-Vendor: Local
+Bundle-ActivationPolicy: lazy
+Require-Bundle: org.eclipse.ui,
+ org.eclipse.core.runtime,
+ org.eclipse.jface.text,
+ org.eclipse.text,
+ org.eclipse.ui.workbench.texteditor
+Import-Package: com.google.gson;resolution:=optional,
+ org.jkiss.dbeaver.model,
+ org.jkiss.dbeaver.model.connection,
+ org.jkiss.dbeaver.model.exec,
+ org.jkiss.dbeaver.model.runtime,
+ org.jkiss.dbeaver.model.sql,
+ org.jkiss.dbeaver.model.struct,
+ org.jkiss.dbeaver.ui.editors.sql

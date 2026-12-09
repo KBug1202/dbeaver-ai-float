@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feature
+      id="com.dbeaver.gemini.chat.feature"
+      label="Gemini SQL Chat for DBeaver"
+      version="1.0.0"
+      provider-name="Local">
+
+   <description>
+      Minimalist Gemini CLI SQL prompt bar integrated directly into DBeaver.
+   </description>
+
+   <plugin
+         id="com.dbeaver.gemini.chat"
+         version="1.0.0"/>
+
+</feature>
