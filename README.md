@@ -4,9 +4,9 @@
 
 # DBeaver AI Float
 
-**Always-on-top, zero-button AI floating bar for DBeaver & database tools — auto-syncs live schema, keeps continuous per-connection sessions, and writes clean SQL directly into your editor.**
+**Always-on-top, zero-button AI floating bar for DBeaver & database tools — auto-syncs live schema, keeps continuous per-connection sessions, routes output smartly between DBeaver and inline answers, and writes clean SQL directly into your editor.**
 
-*Local-First for **Windows 11 / 10** and **Linux (Hyprland / Wayland)** — powered by **Google Gemini API Key** or your local **Antigravity CLI (`agy`)**, with zero telemetry, screen-capture protection, 3-layer DB theme sync, and an extensible `TargetAdapter` architecture.*
+*Local-First for **Windows 11 / 10** and **Linux (Hyprland / Wayland)** — powered by **Google Gemini API Key** or your local **Antigravity CLI (`agy`)**, with zero telemetry, screen-capture protection, 3-layer DB theme sync, region/full-screen visual analysis, and an extensible `TargetAdapter` architecture.*
 
 [![GitHub Stars](https://img.shields.io/github/stars/KBug16507/dbeaver-ai-float?style=for-the-badge&logo=github&color=E5B33A)](https://github.com/KBug16507/dbeaver-ai-float)
 [![Download Windows (.exe)](https://img.shields.io/badge/Download-Windows%20(.exe)-1F8260?style=for-the-badge&logo=windows)](https://github.com/KBug16507/dbeaver-ai-float/releases/latest)
@@ -23,17 +23,21 @@
 > **Pure-Rust Tauri v2 Floating App + Java 21 Zero-UI Headless DBeaver Bridge** — lightweight RAM (~30 MB), zero embedded tabs inside DBeaver, never lost when switching tabs or windows, and full single-step `Ctrl+Z` undo!
 
 ### Key Highlights
-- **Zero-Re-Prompting Database Context**: Automatically reads your active DB dialect (`MySQL`, `PostgreSQL`, `SQL Server`, `Oracle`, `SQLite`, etc.), live tables/columns/PKs/FKs (including multi-database MySQL connections), and any highlighted SQL in DBeaver's active SQL Editor — keeping a persistent multi-turn conversation per Connection across restarts.
-- **Dual AI Backend (API Key or Local CLI)**: Switch anytime between **Google Gemini API Key** (`/apikey`, default `gemini-2.5-flash` / `gemini-2.5-pro`) and your local **Antigravity CLI (`agy`)** (`/provider agy`). API keys are stored strictly locally in your user config directory and never committed to Git.
+- **Zero-Re-Prompting Database Context**: Automatically reads your active DB dialect (`MySQL`, `PostgreSQL`, `SQL Server`, `Oracle`, `SQLite`, etc.), live tables/views/columns/PKs/FKs (including multi-database MySQL auto-discovery), and any highlighted SQL in DBeaver's active SQL Editor — keeping a persistent multi-turn conversation per Connection across restarts.
+- **Dual AI Backend (API Key or Local CLI)**: Switch anytime between **Google Gemini API Key** (`/apikey`, default `gemini-2.5-flash` / `gemini-2.5-pro`) and your local **Antigravity CLI (`agy`)** (`/provider agy`, with `/cli` health check). API keys are stored strictly locally in your user config directory and never committed to Git.
+- **Smart Output Routing (`/output auto | dbeaver | inline`)**:
+  - **`auto` (default)**: Automatically writes SQL directly into DBeaver when DBeaver is active, or displays a concise **Inline Answer** right inside the floating bar when working in other apps.
+  - Force either target anytime with **`/dbeaver`** or **`/inline`**.
 - **Zero-Button 3-Mode Floating Bar**:
   - **Compact Popup** (`Super+Shift+A` on Linux / `Ctrl+Alt+1` on Windows) — draggable, non-resizable, auto-synced to your DB app's theme.
-  - **Transparent Ghost Line** (`Super+Shift+S` / `Ctrl+Alt+2`) — frameless, background-free, displays only the current word being typed (with full Vietnamese Telex/VNI IME support) and auto-fits its width to the word.
+  - **Transparent Ghost Line** (`Super+Shift+S` / `Ctrl+Alt+2`) — frameless, background-free, displays only the current word being typed (full Vietnamese Telex/VNI IME support) and auto-fits its width to the word.
   - **100% Translucent Mode** (`Super+Shift+D` / `Ctrl+Alt+3`) — completely transparent input (`opacity: 0`) with full slash-command support.
   - Press **`Esc`** anywhere to hide instantly; hidden from screen capture/recording via `no_screen_share = true` (Hyprland) and `WDA_EXCLUDEFROMCAPTURE` (Windows).
 - **Subtle Top-Right Monochrome Indicator Dot**: A tiny `7px` click-through black/white dot at the top-right corner (hidden when idle, hidden from screen capture) shows when AI is generating (pulsing black dot with thin white ring) and when it's ready (steady white dot with thin black ring for 4 seconds).
 - **Guided Typing & Human-Like Slow Auto-Type**:
   - **Guided Typing (`/guided`, default)**: Arms the SQL silently in DBeaver without pasting; type any keys in the SQL Editor and each keystroke emits the exact next character (auto-handling newlines + indentation, Backspace, UTF-8/Vietnamese, and suppressing DBeaver auto-indent/auto-bracket conflicts).
-  - **Slow Auto-Type (`/auto` & default for `/question ...`)**: Types character-by-character with natural rhythm (`45–95ms`, slight pauses on newlines/semicolons). Never auto-executes queries — you always review and press `Ctrl+Enter`.
+  - **Slow Auto-Type (`/auto` & default for `/question ...`)**: Types character-by-character with natural rhythm (`45–95ms`, slight pauses on newlines/semicolons, tunable via `/speed`). Never auto-executes queries — you always review and press `Ctrl+Enter`.
+- **Region & Full-Screen Visual Analysis (`/ss`, `/shot`, `/full`)**: Capture a screen region (`Super+Shift+X` / `--shot` / `/ss [prompt]`) or full screen (`Super+Shift+Z` / `--shot-full` / `/full [prompt]`) using `grim` + `slurp` on Linux Wayland (or native capture on Windows), send to AI with optional custom prompt, and auto-prune old screenshots (keeping latest 5).
 - **3-Layer Database Theme Sync (`/theme`)**: Reads live SWT colors directly from DBeaver (`#2f2f2f` / `#242424` / `#4a4a4a` / `#739eca`, `6px` corners), auto-detects other DB apps (`DataGrip`, `VS Code / Cursor`, `pgAdmin`, `Beekeeper Studio`, `TablePlus`, `MySQL Workbench`, `HeidiSQL`, `SSMS`, `Terminal`), and supports manual `/theme` presets & hex overrides.
 
 ---
@@ -68,10 +72,10 @@ cd dbeaver-ai-float
 
 ### Linux (Hyprland / Wayland)
 
-1. **Install native GTK3 / WebKit2GTK 4.1 / Rust / JDK 21 dependencies:**
-   - **Arch Linux:** `sudo pacman -S rust gtk3 webkit2gtk-4.1 libsoup3 jdk21-openjdk`
-   - **Ubuntu / Debian:** `sudo apt install cargo libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev openjdk-21-jdk`
-   - **Fedora:** `sudo dnf install cargo gtk3-devel webkit2gtk4.1-devel libsoup3-devel java-21-openjdk-devel`
+1. **Install native GTK3 / WebKit2GTK 4.1 / Rust / JDK 21 / Wayland screenshot dependencies:**
+   - **Arch Linux:** `sudo pacman -S rust gtk3 webkit2gtk-4.1 libsoup3 jdk21-openjdk grim slurp`
+   - **Ubuntu / Debian:** `sudo apt install cargo libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev openjdk-21-jdk grim slurp`
+   - **Fedora:** `sudo dnf install cargo gtk3-devel webkit2gtk4.1-devel libsoup3-devel java-21-openjdk-devel grim slurp`
 
 2. **Install the DBeaver Headless Bridge plugin (no `sudo` required):**
 
@@ -132,6 +136,8 @@ hl.window_rule({
 hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("$HOME/.local/bin/agy-float --toggle"))
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("$HOME/.local/bin/agy-float --ghost"))
 hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd("$HOME/.local/bin/agy-float --invisible"))
+hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd("$HOME/.local/bin/agy-float --shot"))
+hl.bind(mainMod .. " + SHIFT + Z", hl.dsp.exec_cmd("$HOME/.local/bin/agy-float --shot-full"))
 ```
 
 Reload Hyprland (`hyprctl reload`), restart DBeaver, and launch `agy-float`!
@@ -144,8 +150,11 @@ Type any command directly inside the floating prompt box (no buttons needed):
 
 | Command | Action |
 | :--- | :--- |
-| `<your SQL request>` + `Enter` | Generate pure executable SQL for the active DB dialect and deliver to DBeaver |
+| `<your SQL request>` + `Enter` | Generate pure executable SQL for the active DB dialect (or inline answer if routed outside DBeaver) |
 | `/question <question>` | Concise direct answer auto-typed into the SQL Editor as safe `-- ...` comments |
+| `/ss [prompt]` \| `/shot [prompt]` | Capture a screen region and analyze it with AI |
+| `/full [prompt]` | Capture the full screen and analyze it with AI |
+| `/output auto\|dbeaver\|inline` | Set output routing (`auto` detects DBeaver vs other apps; shortcuts: `/dbeaver`, `/inline`) |
 | `/apikey` or `/apikey <key>` | Open masked API Key dialog or save Google Gemini API Key directly (`/apikey clear` to remove) |
 | `/provider gemini` \| `/provider agy` | Switch between Google Gemini API Key and local Antigravity CLI (`agy`) |
 | `/theme auto` \| `<preset>` | Sync theme (`dbeaver-dark`, `dbeaver-light`, `datagrip`, `vscode`, `pgadmin`, `neutral-dark`, `neutral-light`) |
@@ -156,6 +165,7 @@ Type any command directly inside the floating prompt box (no buttons needed):
 | `/model <name\|default>` | View or change active AI model (e.g. `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-4-neon-low`) |
 | `/speed <fast\|normal\|slow\|ms>` | Adjust Slow Auto-Type cadence (`40ms`, `68ms`, `110ms`, or `25..250ms`) |
 | `/new` | Start a fresh conversation session for the current DB connection |
+| `/cli` | Check local Antigravity CLI (`agy`) path & version |
 | `/cancel` | Cancel in-flight AI request and disarm active Guided Typing / Auto-Type |
 | `/help` | Show compact command cheatsheet in the status line |
 
@@ -163,13 +173,13 @@ Type any command directly inside the floating prompt box (no buttons needed):
 
 ## Outbound Network Requests & Privacy
 
-DBeaver AI Float is **local-first** (**zero telemetry, zero analytics, zero third-party proxy**). Your API key and session files live strictly in your local OS config directory (`~/.config/dbeaver-gemini-chat/` on Linux, `%LOCALAPPDATA%\dbeaver-gemini-chat\` on Windows) and are excluded by `.gitignore`:
+DBeaver AI Float is **local-first** (**zero telemetry, zero analytics, zero third-party proxy**). Your API key, session files, and temporary screenshots (auto-pruned to latest 5) live strictly in your local OS config directory (`~/.config/dbeaver-gemini-chat/` on Linux, `%LOCALAPPDATA%\dbeaver-gemini-chat\` on Windows) and are excluded by `.gitignore`:
 
 | Endpoint / Channel | Purpose | When It Runs | Security / Control |
 | :--- | :--- | :--- | :--- |
 | `generativelanguage.googleapis.com` *(Gemini API mode)* | Send prompt + selected schema to Google Gemini API | Only when you press `Enter` with `/provider gemini` | Sent via `x-goog-api-key` header (never in URL); switch to `/provider agy` or `/apikey clear` anytime |
 | Local `agy` CLI *(Antigravity mode)* | Run your existing local Antigravity CLI session | Only when you press `Enter` with `/provider agy` | Isolated per-connection working directory; `--disable-slash-commands` |
-| `127.0.0.1:<port>` *(DBeaver Bridge)* | Read active DB schema/theme/selection & write SQL to DBeaver | Loopback-only while DBeaver is running | Bound strictly to `127.0.0.1` with random per-launch `X-Bridge-Token` |
+| `127.0.0.1:<port>` *(DBeaver Bridge)* | `/health`, `/context`, `/schema`, `/write`, `/cancel` | Loopback-only while DBeaver is running | Bound strictly to `127.0.0.1` with random per-launch `X-Bridge-Token` |
 
 ---
 
