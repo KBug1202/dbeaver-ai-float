@@ -1,4 +1,4 @@
-> **Built to write SQL without ever re-prompting your database schema** — 100% AI-assisted, tested on real **Arch Linux (Hyprland / Wayland)** & **Windows 11 / 10** setups, with zero UI clutter inside DBeaver. Drop a ⭐ Star if it makes writing queries faster and cleaner!
+> **Built to write SQL without ever re-prompting your database schema** — tested on real **Arch Linux (Hyprland / Wayland)** & **Windows 11 / 10** setups, with zero UI clutter inside DBeaver. Drop a ⭐ Star if it makes writing queries faster and cleaner!
 
 <div align="center">
 
