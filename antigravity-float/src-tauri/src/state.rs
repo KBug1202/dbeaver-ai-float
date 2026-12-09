@@ -129,6 +129,12 @@ pub struct ChatSettings {
     pub ollama_model: String,
     #[serde(default)]
     pub theme: ThemeConfig,
+    #[serde(default = "default_true")]
+    pub content_protected: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 fn default_openai_base_url() -> String {
@@ -242,6 +248,7 @@ impl Default for ChatSettings {
             ollama_base_url: default_ollama_base_url(),
             ollama_model: default_ollama_model(),
             theme: ThemeConfig::default(),
+            content_protected: true,
         }
     }
 }

@@ -83,7 +83,11 @@ pub fn is_dbeaver_active_or_previous() -> Option<bool> {
     }
 }
 
-pub fn capture_screenshot(mode: CaptureMode, out_path: &Path) -> Result<(), CaptureError> {
+pub fn capture_screenshot(
+    mode: CaptureMode,
+    out_path: &Path,
+    exclude_from_capture: bool,
+) -> Result<(), CaptureError> {
     if let Some(parent) = out_path.parent() {
         fs::create_dir_all(parent)
             .map_err(|e| CaptureError::Failed(format!("Không thể tạo thư mục lưu ảnh: {e}")))?;
@@ -91,15 +95,16 @@ pub fn capture_screenshot(mode: CaptureMode, out_path: &Path) -> Result<(), Capt
 
     #[cfg(target_os = "linux")]
     {
+        let _ = exclude_from_capture;
         capture_linux(mode, out_path)?;
     }
     #[cfg(windows)]
     {
-        capture_windows(mode, out_path)?;
+        capture_windows(mode, out_path, exclude_from_capture)?;
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     {
-        let _ = (mode, out_path);
+        let _ = (mode, out_path, exclude_from_capture);
         return Err(CaptureError::Failed(
             "Chưa hỗ trợ chụp màn hình trên hệ điều hành này.".to_string(),
         ));
@@ -370,7 +375,11 @@ if (($proc -match 'dbeaver') -or ($title -match 'dbeaver')) { Write-Output 'TRUE
 }
 
 #[cfg(windows)]
-fn capture_windows(mode: CaptureMode, out_path: &Path) -> Result<(), CaptureError> {
+fn capture_windows(
+    mode: CaptureMode,
+    out_path: &Path,
+    exclude_from_capture: bool,
+) -> Result<(), CaptureError> {
     let script = match mode {
         CaptureMode::Full => {
             r#"
@@ -392,6 +401,13 @@ $bmp.Dispose()
             r#"
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class WinStealth {
+  [DllImport("user32.dll")] public static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
+}
+"@
 $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
 $form = New-Object System.Windows.Forms.Form
 $form.FormBorderStyle = 'None'
@@ -402,6 +418,11 @@ $form.ShowInTaskbar = $false
 $form.BackColor = [System.Drawing.Color]::Magenta
 $form.TransparencyKey = [System.Drawing.Color]::Magenta
 $form.Cursor = [System.Windows.Forms.Cursors]::Cross
+$form.Add_Shown({
+  if ($env:AGY_EXCLUDE_CAPTURE -ne '0') {
+    [void][WinStealth]::SetWindowDisplayAffinity($form.Handle, 0x11)
+  }
+})
 
 $script:dragging = $false
 $script:cancelled = $true
@@ -454,6 +475,7 @@ $form.Add_Paint({
 
 [void]$form.ShowDialog()
 if ($script:cancelled) { exit 2 }
+Start-Sleep -Milliseconds 35
 $rx = $vs.X + [Math]::Min($script:startPt.X, $script:endPt.X)
 $ry = $vs.Y + [Math]::Min($script:startPt.Y, $script:endPt.Y)
 $rw = [Math]::Abs($script:endPt.X - $script:startPt.X)
@@ -473,6 +495,7 @@ $bmp.Dispose()
     let out = Command::new("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", script])
         .env("AGY_SHOT_OUT", out_path)
+        .env("AGY_EXCLUDE_CAPTURE", if exclude_from_capture { "1" } else { "0" })
         .stdin(Stdio::null())
         .output()
         .map_err(|e| CaptureError::Failed(format!("Không chạy được PowerShell chụp ảnh: {e}")))?;

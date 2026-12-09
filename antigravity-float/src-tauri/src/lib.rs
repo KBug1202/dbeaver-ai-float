@@ -67,6 +67,7 @@ struct ContextBundle {
     ollama_base_url: String,
     ollama_model: String,
     theme: ThemePalette,
+    content_protected: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -135,23 +136,39 @@ fn move_screenshot_into_cwd(src: &Path, cli_cwd: &Path) -> Result<PathBuf, Strin
     Ok(dst)
 }
 
-/// Show the tiny monochrome indicator dot when the main bar is ghost/invisible/hidden.
-fn set_indicator(app: &AppHandle, state: &str) {
-    let mode = app
-        .try_state::<Arc<AppState>>()
-        .and_then(|s| s.current_mode.lock().ok().map(|m| m.clone()))
-        .unwrap_or_default();
-    let main_hidden = app
-        .get_webview_window("main")
-        .and_then(|w| w.is_visible().ok())
-        .map(|v| !v)
-        .unwrap_or(false);
-    if !(mode == "ghost" || mode == "invisible" || main_hidden) {
-        return;
+pub(crate) fn is_content_protected(app: &AppHandle) -> bool {
+    app.try_state::<Arc<AppState>>()
+        .and_then(|s| s.settings.lock().ok().map(|g| g.content_protected))
+        .unwrap_or(true)
+}
+
+pub(crate) fn apply_content_protection_all(app: &AppHandle, enabled: bool) {
+    for label in ["main", "indicator", "shot-dot", "shot-answer"] {
+        if let Some(w) = app.get_webview_window(label) {
+            let _ = w.set_content_protected(enabled);
+        }
     }
+}
+
+pub(crate) fn hide_all_overlay_windows(app: &AppHandle) -> bool {
+    let mut any_hidden = false;
+    for label in ["main", "indicator", "shot-dot", "shot-answer"] {
+        if let Some(w) = app.get_webview_window(label) {
+            if w.is_visible().unwrap_or(false) {
+                let _ = w.hide();
+                any_hidden = true;
+            }
+        }
+    }
+    any_hidden
+}
+
+/// Show the tiny monochrome indicator dot in the top-right screen corner.
+fn set_indicator(app: &AppHandle, state: &str) {
     if let Some(ind) = app.get_webview_window("indicator") {
-        position_indicator(&ind);
+        let _ = ind.set_content_protected(is_content_protected(app));
         let _ = ind.show();
+        position_indicator(&ind);
         let _ = ind.eval(&format!(
             "window.__setIndicator && window.__setIndicator('{}')",
             state.replace('\'', "")
@@ -160,12 +177,7 @@ fn set_indicator(app: &AppHandle, state: &str) {
 }
 
 fn position_indicator(ind: &tauri::WebviewWindow) {
-    if let Ok(Some(mon)) = ind.primary_monitor() {
-        let size = mon.size();
-        let pos = mon.position();
-        let x = pos.x + size.width as i32 - 24;
-        let _ = ind.set_position(tauri::PhysicalPosition::new(x, pos.y + 14));
-    }
+    shot::position_top_right(ind, "agy-indicator", 14, 6, 10);
 }
 
 #[tauri::command]
@@ -285,6 +297,7 @@ async fn poll_target_context(
             ollama_base_url: settings.ollama_base_url.clone(),
             ollama_model: settings.ollama_model.clone(),
             theme: theme::resolve(ctx.theme.as_ref(), &settings.theme),
+            content_protected: settings.content_protected,
             context: ctx,
         })
     })
@@ -735,18 +748,17 @@ async fn capture_and_send_screenshot(
             .as_ref()
             .and_then(|w| w.is_visible().ok())
             .unwrap_or(false);
-        if was_visible {
-            if let Some(ref w) = win {
-                let _ = w.hide();
-            }
+        if hide_all_overlay_windows(&app) {
             std::thread::sleep(Duration::from_millis(120));
         }
 
         let staging_cwd = data_dir().join("cli-cwd").join("_staging");
         let shot_path = make_screenshot_path(&staging_cwd)?;
-        match capture_screenshot(cap_mode, &shot_path) {
+        let protected = is_content_protected(&app);
+        match capture_screenshot(cap_mode, &shot_path, protected) {
             Ok(()) => {
                 if let Some(ref w) = win {
+                    let _ = w.set_content_protected(protected);
                     let _ = w.show();
                     let _ = w.set_focus();
                     let _ = w.emit("agy-shot-sending", json!({ "mode": mode }));
@@ -765,6 +777,7 @@ async fn capture_and_send_screenshot(
             Err(CaptureError::Cancelled) => {
                 if was_visible {
                     if let Some(ref w) = win {
+                        let _ = w.set_content_protected(protected);
                         let _ = w.show();
                         let _ = w.set_focus();
                     }
@@ -774,6 +787,7 @@ async fn capture_and_send_screenshot(
             Err(CaptureError::Failed(msg)) => {
                 if was_visible {
                     if let Some(ref w) = win {
+                        let _ = w.set_content_protected(protected);
                         let _ = w.show();
                         let _ = w.set_focus();
                     }
@@ -1062,70 +1076,27 @@ async fn test_cli(
 }
 
 #[tauri::command]
+fn set_stealth(
+    enabled: bool,
+    app: AppHandle,
+    app_state: State<'_, Arc<AppState>>,
+) -> Result<bool, String> {
+    let base = data_dir();
+    let mut guard = app_state.settings.lock().map_err(|e| e.to_string())?;
+    guard.content_protected = enabled;
+    save_settings(&base, &guard)?;
+    drop(guard);
+    apply_content_protection_all(&app, enabled);
+    Ok(enabled)
+}
+
+#[tauri::command]
 fn get_initial_mode(app_state: State<'_, Arc<AppState>>) -> String {
     app_state
         .current_mode
         .lock()
         .map(|m| m.clone())
         .unwrap_or_else(|_| "popup".to_string())
-}
-
-fn spawn_hotkey_capture(handle: AppHandle, base: PathBuf, capture_mode: CaptureMode) {
-    std::thread::spawn(move || {
-        let dbeaver_focused = is_dbeaver_active_or_previous();
-        let win = handle.get_webview_window("main");
-        let was_visible = win
-            .as_ref()
-            .and_then(|w| w.is_visible().ok())
-            .unwrap_or(false);
-        if was_visible {
-            if let Some(ref w) = win {
-                let _ = w.hide();
-            }
-            std::thread::sleep(Duration::from_millis(120));
-        }
-
-        let staging_cwd = base.join("cli-cwd").join("_staging");
-        let Ok(shot_path) = make_screenshot_path(&staging_cwd) else {
-            if let Some(ref w) = win {
-                let _ = w.show();
-                let _ = w.emit("agy-shot-error", "Không tạo được đường dẫn lưu ảnh.");
-            }
-            return;
-        };
-
-        let mode_str = match capture_mode {
-            CaptureMode::Region => "region",
-            CaptureMode::Full => "full",
-        };
-
-        match capture_screenshot(capture_mode, &shot_path) {
-            Ok(()) => {
-                if let Some(ref w) = win {
-                    let _ = w.show();
-                    let _ = w.set_focus();
-                    let _ = w.emit(
-                        "agy-shot-captured",
-                        json!({
-                            "imagePath": shot_path.to_string_lossy().to_string(),
-                            "dbeaverFocused": dbeaver_focused,
-                            "mode": mode_str,
-                        }),
-                    );
-                }
-            }
-            Err(CaptureError::Cancelled) => {
-                // Silent cancel: do not flash the floating bar
-            }
-            Err(CaptureError::Failed(msg)) => {
-                if let Some(ref w) = win {
-                    let _ = w.show();
-                    let _ = w.set_focus();
-                    let _ = w.emit("agy-shot-error", msg);
-                }
-            }
-        }
-    });
 }
 
 #[cfg(windows)]
@@ -1139,12 +1110,24 @@ fn register_windows_hotkeys(app: &AppHandle) {
     ] {
         let handle = app.clone();
         let cmd = cmd.to_string();
-        // Ignore errors (e.g. combo already taken by another app).
         let _ = app
             .global_shortcut()
             .on_shortcut(combo, move |_, _, ev| {
                 if ev.state() == ShortcutState::Pressed {
                     apply_mode(&handle, &cmd);
+                }
+            });
+    }
+    for (combo, cap_mode) in [
+        ("Ctrl+Alt+4", CaptureMode::Region),
+        ("Ctrl+Alt+5", CaptureMode::Full),
+    ] {
+        let handle = app.clone();
+        let _ = app
+            .global_shortcut()
+            .on_shortcut(combo, move |_, _, ev| {
+                if ev.state() == ShortcutState::Pressed {
+                    shot::spawn_hotkey_shot(handle.clone(), data_dir(), cap_mode);
                 }
             });
     }
@@ -1160,6 +1143,8 @@ fn apply_mode(handle: &AppHandle, req_cmd: &str) {
         let _ = win.hide();
     } else {
         *mode_guard = req_cmd.to_string();
+        drop(mode_guard);
+        let _ = win.set_content_protected(is_content_protected(handle));
         let _ = win.show();
         let _ = win.set_focus();
         let _ = win.emit("agy-mode", req_cmd.to_string());
@@ -1222,13 +1207,13 @@ pub fn run() {
         current_mode: Mutex::new(initial_mode),
     });
 
-    let state_for_ctl = Arc::clone(&app_state);
     let base_for_setup = base.clone();
     tauri::Builder::default()
         .manage(app_state)
         .setup(move |app| {
+            let protected = is_content_protected(app.handle());
             if let Some(win) = app.get_webview_window("main") {
-                let _ = win.set_content_protected(true);
+                let _ = win.set_content_protected(protected);
                 if cold_shot.is_some() {
                     let _ = win.hide();
                 }
@@ -1241,7 +1226,7 @@ pub fn run() {
             }
 
             if let Some(ind) = app.get_webview_window("indicator") {
-                let _ = ind.set_content_protected(true);
+                let _ = ind.set_content_protected(protected);
                 let _ = ind.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
                 #[cfg(windows)]
                 {
@@ -1264,18 +1249,7 @@ pub fn run() {
                     shot::spawn_hotkey_shot(handle.clone(), base_for_ctl.clone(), CaptureMode::Full);
                     return;
                 }
-                if let Some(win) = handle.get_webview_window("main") {
-                    let visible = win.is_visible().unwrap_or(true);
-                    let mut mode_guard = state_for_ctl.current_mode.lock().unwrap();
-                    if visible && *mode_guard == req_cmd {
-                        let _ = win.hide();
-                    } else {
-                        *mode_guard = req_cmd.clone();
-                        let _ = win.show();
-                        let _ = win.set_focus();
-                        let _ = win.emit("agy-mode", req_cmd);
-                    }
-                }
+                apply_mode(&handle, &req_cmd);
             });
             Ok(())
         })
@@ -1300,6 +1274,7 @@ pub fn run() {
             test_cli,
             get_initial_mode,
             set_theme_config,
+            set_stealth,
             shot::present_shot_answer,
             shot::hide_shot_answer
         ])

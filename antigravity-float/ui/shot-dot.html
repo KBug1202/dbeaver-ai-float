@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>agy-shot-dot</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 16px;
+      height: 16px;
+      background: transparent;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #dot {
+      position: absolute;
+      left: 5.5px;
+      top: 5.5px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      box-sizing: border-box;
+      background: rgba(20, 20, 20, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      opacity: 0;
+    }
+
+    #dot.active {
+      opacity: 0.28;
+      animation: pulse 2.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% {
+        transform: scale(0.9);
+        opacity: 0.10;
+      }
+      50% {
+        transform: scale(1.05);
+        opacity: 0.28;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #dot.active {
+        animation: none;
+        opacity: 0.22;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="dot"></div>
+  <script>
+    window.__setShotDot = function (active) {
+      const dot = document.getElementById("dot");
+      if (!dot) return;
+      dot.classList.toggle("active", Boolean(active));
+    };
+  </script>
+</body>
+</html>

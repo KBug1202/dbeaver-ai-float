@@ -552,9 +552,29 @@ async function handleSlashCommand(raw) {
       setFeedback(res, res.startsWith("OK:") ? "dot-ok" : "dot-err");
       return true;
     }
+    case "/stealth": {
+      const lower = arg.toLowerCase();
+      if (!lower) {
+        const on = currentBundle?.contentProtected !== false;
+        setFeedback(`Chống share/chụp màn hình: ${on ? "BẬT" : "TẮT"} — dùng /stealth on|off`, "dot-ok");
+        return true;
+      }
+      if (["on", "true", "1"].includes(lower)) {
+        await invoke("set_stealth", { enabled: true });
+        setFeedback("Đã BẬT chống share/chụp màn hình (toàn bộ cửa sổ & khung chụp).", "dot-ok");
+        await pollContext();
+      } else if (["off", "false", "0"].includes(lower)) {
+        await invoke("set_stealth", { enabled: false });
+        setFeedback("Đã TẮT chống share/chụp màn hình (chế độ demo).", "dot-warn");
+        await pollContext();
+      } else {
+        setFeedback("Dùng /stealth on hoặc /stealth off", "dot-warn");
+      }
+      return true;
+    }
     case "/help":
       setFeedback(
-        "Lệnh: /ss [hỏi] | /full [hỏi] | /inline | /dbeaver | /output | /question | /guided | /auto | /new | /tables | /cancel",
+        "Lệnh: /ss [hỏi] | /full [hỏi] | /stealth on|off | /output | /question | /guided | /auto | /new | /tables | /cancel",
         "dot-ok"
       );
       return true;

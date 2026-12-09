@@ -35,8 +35,8 @@
   - **Compact Popup** (`Super+Shift+A` on Linux / `Ctrl+Alt+1` on Windows) — draggable, non-resizable, auto-synced to your DB app's theme.
   - **Transparent Ghost Line** (`Super+Shift+S` / `Ctrl+Alt+2`) — frameless, background-free, displays only the current word being typed (full Vietnamese Telex/VNI IME support) and auto-fits its width to the word.
   - **100% Translucent Mode** (`Super+Shift+D` / `Ctrl+Alt+3`) — completely transparent input (`opacity: 0`) with full slash-command support.
-  - Press **`Esc`** anywhere to hide instantly; hidden from screen capture/recording via `no_screen_share = true` (Hyprland) and `WDA_EXCLUDEFROMCAPTURE` (Windows).
-- **Subtle Top-Right Monochrome Indicator Dot**: A tiny `7px` click-through black/white dot at the top-right corner (hidden when idle, hidden from screen capture) shows when AI is generating (pulsing black dot with thin white ring) and when it's ready (steady white dot with thin black ring for 4 seconds).
+  - Press **`Esc`** anywhere to hide instantly; **100% hidden from screen share & recording** across all windows, corner dots, answer cards, and region-capture overlays via `no_screen_share = true` (Hyprland `window_rule` + `layer_rule`) and `WDA_EXCLUDEFROMCAPTURE` (Windows). Toggle anytime with `/stealth on|off`.
+- **Ultra-Dim Top-Right Corner Indicator Dot**: A tiny `5px` faint monochrome dot strictly at the top-right screen corner (hidden when idle, never beside the prompt, hidden from screen capture) shows when AI is generating and when it's ready.
 - **Guided Typing & Human-Like Slow Auto-Type**:
   - **Guided Typing (`/guided`, default)**: Arms the SQL silently in DBeaver without pasting; type any keys in the SQL Editor and each keystroke emits the exact next character (auto-handling newlines + indentation, Backspace, UTF-8/Vietnamese, and suppressing DBeaver auto-indent/auto-bracket conflicts).
   - **Slow Auto-Type (`/auto` & default for `/question ...`)**: Types character-by-character with natural rhythm (`45–95ms`, slight pauses on newlines/semicolons, tunable via `/speed`). Never auto-executes queries — you always review and press `Ctrl+Enter`.
@@ -48,7 +48,7 @@
 ### Windows 11 / 10 (Recommended for Windows Users)
 
 1. Download from [**GitHub Releases**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest):
-   - [**`Antigravity Float_1.0.0_x64-setup.exe`**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest) (NSIS Installer) or [**`antigravity-float-windows-x64.exe`**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest/download/antigravity-float-windows-x64.exe) (Portable `.exe` — double-click and run).
+   - [**`Antigravity Float_1.1.0_x64-setup.exe`**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest) (NSIS Installer) or [**`antigravity-float-windows-x64.exe`**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest/download/antigravity-float-windows-x64.exe) (Portable `.exe` — double-click and run).
    - [**`dbeaver-bridge-plugin.zip`**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest/download/dbeaver-bridge-plugin.zip) (Headless DBeaver Bridge plugin).
 2. **Install the DBeaver Bridge plugin** (extract `dbeaver-bridge-plugin.zip` and run in PowerShell):
    ```powershell
@@ -60,6 +60,8 @@
    - **`Ctrl + Alt + 1`** — Compact Popup
    - **`Ctrl + Alt + 2`** — Transparent Ghost Line (current word only)
    - **`Ctrl + Alt + 3`** — 100% Translucent Mode
+   - **`Ctrl + Alt + 4`** — Region Screenshot → High-Contrast Answer Card
+   - **`Ctrl + Alt + 5`** — Full-Screen Screenshot → High-Contrast Answer Card
    - **`Esc`** — Hide immediately
 4. **Configure your AI backend**: Open the bar (`Ctrl + Alt + 1`) and type `/apikey` to paste your free Google AI Studio Gemini API Key (or `/provider agy` if you use Antigravity CLI).
 
@@ -130,7 +132,36 @@ hl.window_rule({
   no_blur = true,
   no_shadow = true,
   no_focus = true,
-  move = "100%-24 14",
+  move = "monitor_w-20 10",
+})
+
+hl.window_rule({
+  name = "agy-shot-dot",
+  match = { title = "^(agy-shot-dot)$" },
+  float = true,
+  pin = true,
+  no_screen_share = true,
+  no_blur = true,
+  no_shadow = true,
+  no_focus = true,
+  move = "monitor_w-20 10",
+})
+
+hl.window_rule({
+  name = "agy-shot-answer",
+  match = { title = "^(agy-shot-answer)$" },
+  float = true,
+  pin = true,
+  no_screen_share = true,
+  no_blur = true,
+  no_shadow = true,
+  rounding = 8,
+})
+
+hl.layer_rule({
+  name = "slurp-no-share",
+  match = { namespace = "^(selection)$" },
+  no_screen_share = true,
 })
 ```
 
@@ -172,6 +203,7 @@ Type any command directly inside the floating prompt box (no buttons needed):
 | `/new` | Start a fresh conversation session for the current DB connection |
 | `/cli` | Check local Antigravity CLI (`agy`) path & version |
 | `/cancel` | Cancel in-flight AI request and disarm active Guided Typing / Auto-Type |
+| `/stealth [on\|off]` | Toggle screen-share / capture exclusion across all windows & region selectors (default: `on`) |
 | `/help` | Show compact command cheatsheet in the status line |
 
 ---

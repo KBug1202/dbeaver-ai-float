@@ -312,7 +312,7 @@ mod tests {
     #[test]
     fn merge_mcp_preserves_existing_servers() {
         let existing = r#"{"mcpServers":{"other":{"command":"node","args":["a.js"]}}}"#;
-        let merged = merge_mcp_config_json(Some(existing), "/usr/local/bin/agy-float").unwrap();
+        let merged = merge_mcp_config_json(Some(existing), "agy-float").unwrap();
         let val: Value = serde_json::from_str(&merged).unwrap();
         assert!(val["mcpServers"]["other"].is_object());
         assert_eq!(val["mcpServers"]["dbeaver-ai-float"]["args"][0], "--mcp");
