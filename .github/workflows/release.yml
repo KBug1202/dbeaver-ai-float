@@ -3,7 +3,10 @@ name: Release
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    tags:
+      - 'v*'
+      - '!v*-windows'
+      - '!v*-linux'
 
 permissions:
   contents: write
@@ -76,21 +79,52 @@ jobs:
         run: |
           cargo tauri build --bundles deb
           cp target/release/bundle/deb/*.deb "$GITHUB_WORKSPACE/release-assets/"
+      - name: Package DBeaver plugin
+        run: |
+          zip -r "$GITHUB_WORKSPACE/release-assets/dbeaver-bridge-plugin.zip" dbeaver-gemini-chat -x "dbeaver-gemini-chat/build/*"
       - uses: actions/upload-artifact@v4
         with:
           name: assets-linux
           path: release-assets
 
-  publish-release:
-    needs: [build-windows, build-linux]
+  publish-windows:
+    needs: [build-windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: all-assets
-          merge-multiple: true
+          name: assets-windows
+          path: win-assets
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.1.0' }}
-          files: all-assets/*
+          tag_name: ${{ github.ref_type == 'tag' && format('{0}-windows', github.ref_name) || 'v1.1.0-windows' }}
+          name: DBeaver AI Float ${{ github.ref_type == 'tag' && github.ref_name || 'v1.1.0' }} — Windows
+          body: |
+            ## Windows 11 / 10 Release
+            - **NSIS Installer** (`Antigravity Float_*_x64-setup.exe`) or **Portable** (`antigravity-float-windows-x64.exe`)
+            - **DBeaver Headless Bridge Plugin** (`dbeaver-bridge-plugin.zip` — extract & run `.\scripts\install.ps1`)
+            - **Hotkeys**: `Ctrl+Alt+1` (Popup), `Ctrl+Alt+2` (Ghost), `Ctrl+Alt+3` (Invisible), `Ctrl+Alt+4` (Region Screenshot), `Ctrl+Alt+5` (Full-Screen Screenshot), `Esc` (Hide)
+            - **Screen-Share Protection**: `WDA_EXCLUDEFROMCAPTURE` active across all windows & region-capture selector (`/stealth on|off`)
+          files: win-assets/*
           make_latest: true
+
+  publish-linux:
+    needs: [build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: assets-linux
+          path: linux-assets
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && format('{0}-linux', github.ref_name) || 'v1.1.0-linux' }}
+          name: DBeaver AI Float ${{ github.ref_type == 'tag' && github.ref_name || 'v1.1.0' }} — Linux
+          body: |
+            ## Linux (Hyprland / Wayland) Release
+            - **Standalone Binary** (`antigravity-float-linux-x86_64`) or **Debian/Ubuntu Package** (`*.deb`)
+            - **DBeaver Headless Bridge Plugin** (`dbeaver-bridge-plugin.zip` — extract & run `./scripts/install.sh`)
+            - **Hotkeys**: `Super+Shift+A` (Popup), `Super+Shift+S` (Ghost), `Super+Shift+D` (Invisible), `Super+Shift+X` (Region Screenshot), `Super+Shift+Z` (Full-Screen Screenshot), `Esc` (Hide)
+            - **Screen-Share Protection**: Hyprland `no_screen_share = true` across all windows + `slurp` region selector `layer_rule` (`/stealth on|off`)
+          files: linux-assets/*
+          make_latest: false

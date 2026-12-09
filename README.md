@@ -9,9 +9,9 @@
 *Local-First for **Windows 11 / 10** and **Linux (Hyprland / Wayland)** — powered by **Google Gemini API Key** or your local **Antigravity CLI (`agy`)**, with zero telemetry, screen-capture protection, 3-layer DB theme sync, region/full-screen visual analysis, and an extensible `TargetAdapter` architecture.*
 
 [![GitHub Stars](https://img.shields.io/github/stars/KBug16507/dbeaver-ai-float?style=for-the-badge&logo=github&color=E5B33A)](https://github.com/KBug16507/dbeaver-ai-float)
-[![Download Windows (.exe)](https://img.shields.io/badge/Download-Windows%20(.exe)-1F8260?style=for-the-badge&logo=windows)](https://github.com/KBug16507/dbeaver-ai-float/releases/latest)
-[![Download Linux](https://img.shields.io/badge/Download-Linux%20(x86__64)-256FA8?style=for-the-badge&logo=linux)](https://github.com/KBug16507/dbeaver-ai-float/releases/latest)
-[![DBeaver Bridge](https://img.shields.io/badge/DBeaver-Bridge%20Plugin-4A4A4A?style=for-the-badge)](https://github.com/KBug16507/dbeaver-ai-float/releases/latest/download/dbeaver-bridge-plugin.zip)
+[![Download Windows (.exe)](https://img.shields.io/badge/Download-Windows%20(.exe)-1F8260?style=for-the-badge&logo=windows)](https://github.com/KBug16507/dbeaver-ai-float/releases/tag/v1.1.0-windows)
+[![Download Linux](https://img.shields.io/badge/Download-Linux%20(x86__64)-256FA8?style=for-the-badge&logo=linux)](https://github.com/KBug16507/dbeaver-ai-float/releases/tag/v1.1.0-linux)
+[![DBeaver Bridge](https://img.shields.io/badge/DBeaver-Bridge%20Plugin-4A4A4A?style=for-the-badge)](https://github.com/KBug16507/dbeaver-ai-float/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-241C14?style=for-the-badge)](./LICENSE)
 
 </div>
@@ -47,9 +47,9 @@
 
 ### Windows 11 / 10 (Recommended for Windows Users)
 
-1. Download from [**GitHub Releases**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest):
-   - [**`Antigravity Float_1.1.0_x64-setup.exe`**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest) (NSIS Installer) or [**`antigravity-float-windows-x64.exe`**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest/download/antigravity-float-windows-x64.exe) (Portable `.exe` — double-click and run).
-   - [**`dbeaver-bridge-plugin.zip`**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest/download/dbeaver-bridge-plugin.zip) (Headless DBeaver Bridge plugin).
+1. Download from [**GitHub Releases (Windows)**](https://github.com/KBug16507/dbeaver-ai-float/releases/tag/v1.1.0-windows):
+   - [**`Antigravity Float_1.1.0_x64-setup.exe`**](https://github.com/KBug16507/dbeaver-ai-float/releases/tag/v1.1.0-windows) (NSIS Installer) or [**`antigravity-float-windows-x64.exe`**](https://github.com/KBug16507/dbeaver-ai-float/releases/download/v1.1.0-windows/antigravity-float-windows-x64.exe) (Portable `.exe` — double-click and run).
+   - [**`dbeaver-bridge-plugin.zip`**](https://github.com/KBug16507/dbeaver-ai-float/releases/download/v1.1.0-windows/dbeaver-bridge-plugin.zip) (Headless DBeaver Bridge plugin).
 2. **Install the DBeaver Bridge plugin** (extract `dbeaver-bridge-plugin.zip` and run in PowerShell):
    ```powershell
    cd dbeaver-gemini-chat
@@ -106,7 +106,7 @@ EOF
 chmod +x ~/.local/bin/agy-float
 ```
 
-*(You can also download the prebuilt `antigravity-float-linux-x86_64` binary or `.deb` package from [**GitHub Releases**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest).)*
+*(You can also download the prebuilt `antigravity-float-linux-x86_64` binary or `.deb` package from [**GitHub Releases (Linux)**](https://github.com/KBug16507/dbeaver-ai-float/releases/tag/v1.1.0-linux).)*
 
 4. **Hyprland window rules & keybinds** (`~/.config/hypr/config/settings.lua` & `keybinds.lua`):
 
