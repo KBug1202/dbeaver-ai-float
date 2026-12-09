@@ -1,83 +1,187 @@
-# DBeaver AI Float (`antigravity-float` + `dbeaver-gemini-chat`)
+> **Built to write SQL without ever re-prompting your database schema** — 100% AI-assisted, tested on real **Arch Linux (Hyprland / Wayland)** & **Windows 11 / 10** setups, with zero UI clutter inside DBeaver. Drop a ⭐ Star if it makes writing queries faster and cleaner!
 
-Cross-platform (Linux + Windows) always-on-top Tauri v2 AI floating bar with a zero-UI headless DBeaver bridge plugin, supporting both **Google Gemini API Key** and **Antigravity CLI (`agy`)**.
+<div align="center">
 
-## Cấu trúc dự án
+# DBeaver AI Float
 
-- `antigravity-float/`: Ứng dụng nổi Tauri v2 (Rust + HTML/CSS/JS) — nhẹ RAM, luôn nổi trên cùng, chống quay màn hình (`no_screen_share` trên Hyprland / `WDA_EXCLUDEFROMCAPTURE` trên Windows), kiến trúc `TargetAdapter` dễ mở rộng sang nhiều ứng dụng khác.
-- `dbeaver-gemini-chat/`: Plugin cầu nối chạy ngầm không giao diện cho DBeaver (Java 21 OSGi) — tự động đọc loại DB, schema bảng/cột/PK/FK (hỗ trợ cả MySQL nhiều database), đoạn SQL đang bôi đen, và ghi SQL trực tiếp vào SQL Editor với **Guided Typing** hoặc **Auto-Type chậm** + hoàn tác 1 bước `Ctrl+Z`.
+**Always-on-top, zero-button AI floating bar for DBeaver & database tools — auto-syncs live schema, keeps continuous per-connection sessions, and writes clean SQL directly into your editor.**
 
-## Tính năng chính
+*Local-First for **Windows 11 / 10** and **Linux (Hyprland / Wayland)** — powered by **Google Gemini API Key** or your local **Antigravity CLI (`agy`)**, with zero telemetry, screen-capture protection, 3-layer DB theme sync, and an extensible `TargetAdapter` architecture.*
 
-- **2 nguồn AI linh hoạt**:
-  - **Google Gemini API Key**: gõ `/apikey` (mở hộp thoại nhập key ẩn mật khẩu) hoặc `/apikey <YOUR_KEY>` (mặc định dùng `gemini-2.5-flash`, có thể đổi sang `gemini-2.5-pro` bằng `/model`). API Key được lưu cục bộ trong thư mục config người dùng, không bao giờ commit lên Git.
-  - **Antigravity CLI (`agy`)**: dùng sẵn phiên đăng nhập `agy` cục bộ (`/provider agy`).
-- **3 chế độ hiển thị không nút bấm**:
-  - `Super + Shift + A` (`--toggle`): Popup siêu gọn (`560×108`).
-  - `Super + Shift + S` (`--ghost`): Chữ trong suốt không khung không nền, chỉ hiện đúng từ đang gõ, tự co giãn theo độ dài từ.
-  - `Super + Shift + D` (`--invisible`): Nhập trong suốt 100% (`opacity: 0`).
-  - `Esc`: ẩn ngay lập tức ở bất kỳ đâu.
-- **2 chế độ gõ vào DBeaver**:
-  - **Guided Typing (`/guided`, mặc định)**: nạp ngầm SQL vào DBeaver, bạn tự gõ phím bất kỳ trong SQL Editor và chữ sai tự chỉnh thành đúng (xử lý mượt xuống dòng + thụt lề, Backspace, tiếng Việt UTF-8, chặn auto-indent/auto-close ngoặc của DBeaver).
-  - **Auto-Type chậm (`/auto` & mặc định cho `/question ...`)**: tự động gõ chậm theo nhịp người thật.
+[![GitHub Stars](https://img.shields.io/github/stars/KBug16507/dbeaver-ai-float?style=for-the-badge&logo=github&color=E5B33A)](https://github.com/KBug16507/dbeaver-ai-float)
+[![Download Windows (.exe)](https://img.shields.io/badge/Download-Windows%20(.exe)-1F8260?style=for-the-badge&logo=windows)](https://github.com/KBug16507/dbeaver-ai-float/releases/latest)
+[![Download Linux](https://img.shields.io/badge/Download-Linux%20(x86__64)-256FA8?style=for-the-badge&logo=linux)](https://github.com/KBug16507/dbeaver-ai-float/releases/latest)
+[![DBeaver Bridge](https://img.shields.io/badge/DBeaver-Bridge%20Plugin-4A4A4A?style=for-the-badge)](https://github.com/KBug16507/dbeaver-ai-float/releases/latest/download/dbeaver-bridge-plugin.zip)
+[![License: MIT](https://img.shields.io/badge/License-MIT-241C14?style=for-the-badge)](./LICENSE)
 
-## Lệnh nhanh (Slash Commands)
+</div>
 
-| Lệnh | Tác dụng |
-|---|---|
-| `/apikey` hoặc `/apikey <key>` | Nhập Google Gemini API Key (hoặc `/apikey clear` để xoá) |
-| `/provider gemini` \| `/provider agy` | Chuyển giữa Google Gemini API và Antigravity CLI |
-| `/question <câu hỏi>` | Hỏi đáp ngắn, tự gõ chậm thành comment `-- ...` trong SQL Editor |
-| `/guided` \| `/auto` | Chuyển giữa Guided Typing và Auto-Type chậm |
-| `/append` \| `/replace` | Nối xuống cuối hoặc ghi đè tab SQL Editor |
-| `/new` | Tạo phiên hội thoại mới cho Connection hiện tại |
-| `/tables` | Chọn lọc bảng Schema |
-| `/model <tên\|default>` | Xem hoặc đổi model AI |
-| `/speed <fast\|normal\|slow\|ms>` | Chỉnh tốc độ Auto-Type |
-| `/cancel` | Huỷ request đang chạy và tắt chế độ gõ trong DBeaver |
-| `/help` | Hiện danh sách lệnh |
+---
 
-## Cài đặt & Build
+## Quick Start
 
-### 1. Cài DBeaver Headless Bridge
-**Linux:**
+> **Pure-Rust Tauri v2 Floating App + Java 21 Zero-UI Headless DBeaver Bridge** — lightweight RAM (~30 MB), zero embedded tabs inside DBeaver, never lost when switching tabs or windows, and full single-step `Ctrl+Z` undo!
+
+### Key Highlights
+- **Zero-Re-Prompting Database Context**: Automatically reads your active DB dialect (`MySQL`, `PostgreSQL`, `SQL Server`, `Oracle`, `SQLite`, etc.), live tables/columns/PKs/FKs (including multi-database MySQL connections), and any highlighted SQL in DBeaver's active SQL Editor — keeping a persistent multi-turn conversation per Connection across restarts.
+- **Dual AI Backend (API Key or Local CLI)**: Switch anytime between **Google Gemini API Key** (`/apikey`, default `gemini-2.5-flash` / `gemini-2.5-pro`) and your local **Antigravity CLI (`agy`)** (`/provider agy`). API keys are stored strictly locally in your user config directory and never committed to Git.
+- **Zero-Button 3-Mode Floating Bar**:
+  - **Compact Popup** (`Super+Shift+A` on Linux / `Ctrl+Alt+1` on Windows) — draggable, non-resizable, auto-synced to your DB app's theme.
+  - **Transparent Ghost Line** (`Super+Shift+S` / `Ctrl+Alt+2`) — frameless, background-free, displays only the current word being typed (with full Vietnamese Telex/VNI IME support) and auto-fits its width to the word.
+  - **100% Translucent Mode** (`Super+Shift+D` / `Ctrl+Alt+3`) — completely transparent input (`opacity: 0`) with full slash-command support.
+  - Press **`Esc`** anywhere to hide instantly; hidden from screen capture/recording via `no_screen_share = true` (Hyprland) and `WDA_EXCLUDEFROMCAPTURE` (Windows).
+- **Subtle Top-Right Monochrome Indicator Dot**: A tiny `7px` click-through black/white dot at the top-right corner (hidden when idle, hidden from screen capture) shows when AI is generating (pulsing black dot with thin white ring) and when it's ready (steady white dot with thin black ring for 4 seconds).
+- **Guided Typing & Human-Like Slow Auto-Type**:
+  - **Guided Typing (`/guided`, default)**: Arms the SQL silently in DBeaver without pasting; type any keys in the SQL Editor and each keystroke emits the exact next character (auto-handling newlines + indentation, Backspace, UTF-8/Vietnamese, and suppressing DBeaver auto-indent/auto-bracket conflicts).
+  - **Slow Auto-Type (`/auto` & default for `/question ...`)**: Types character-by-character with natural rhythm (`45–95ms`, slight pauses on newlines/semicolons). Never auto-executes queries — you always review and press `Ctrl+Enter`.
+- **3-Layer Database Theme Sync (`/theme`)**: Reads live SWT colors directly from DBeaver (`#2f2f2f` / `#242424` / `#4a4a4a` / `#739eca`, `6px` corners), auto-detects other DB apps (`DataGrip`, `VS Code / Cursor`, `pgAdmin`, `Beekeeper Studio`, `TablePlus`, `MySQL Workbench`, `HeidiSQL`, `SSMS`, `Terminal`), and supports manual `/theme` presets & hex overrides.
+
+---
+
+### Windows 11 / 10 (Recommended for Windows Users)
+
+1. Download from [**GitHub Releases**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest):
+   - [**`Antigravity Float_1.0.0_x64-setup.exe`**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest) (NSIS Installer) or [**`antigravity-float-windows-x64.exe`**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest/download/antigravity-float-windows-x64.exe) (Portable `.exe` — double-click and run).
+   - [**`dbeaver-bridge-plugin.zip`**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest/download/dbeaver-bridge-plugin.zip) (Headless DBeaver Bridge plugin).
+2. **Install the DBeaver Bridge plugin** (extract `dbeaver-bridge-plugin.zip` and run in PowerShell):
+   ```powershell
+   cd dbeaver-gemini-chat
+   .\scripts\install.ps1
+   ```
+   *(Restart DBeaver once after installing.)*
+3. **Run `Antigravity Float`** and press:
+   - **`Ctrl + Alt + 1`** — Compact Popup
+   - **`Ctrl + Alt + 2`** — Transparent Ghost Line (current word only)
+   - **`Ctrl + Alt + 3`** — 100% Translucent Mode
+   - **`Esc`** — Hide immediately
+4. **Configure your AI backend**: Open the bar (`Ctrl + Alt + 1`) and type `/apikey` to paste your free Google AI Studio Gemini API Key (or `/provider agy` if you use Antigravity CLI).
+
+*(Or build from source on Windows with [Rust](https://rustup.rs/) + JDK 21):*
+
+```powershell
+git clone https://github.com/KBug16507/dbeaver-ai-float.git
+cd dbeaver-ai-float
+.\scripts\build-windows.ps1
+```
+
+---
+
+### Linux (Hyprland / Wayland)
+
+1. **Install native GTK3 / WebKit2GTK 4.1 / Rust / JDK 21 dependencies:**
+   - **Arch Linux:** `sudo pacman -S rust gtk3 webkit2gtk-4.1 libsoup3 jdk21-openjdk`
+   - **Ubuntu / Debian:** `sudo apt install cargo libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev openjdk-21-jdk`
+   - **Fedora:** `sudo dnf install cargo gtk3-devel webkit2gtk4.1-devel libsoup3-devel java-21-openjdk-devel`
+
+2. **Install the DBeaver Headless Bridge plugin (no `sudo` required):**
+
 ```bash
-cd dbeaver-gemini-chat
+git clone https://github.com/KBug16507/dbeaver-ai-float.git
+cd dbeaver-ai-float/dbeaver-gemini-chat
 ./scripts/install.sh
 ```
-**Windows (PowerShell):**
-```powershell
-cd dbeaver-gemini-chat
-.\scripts\install.ps1
-```
 
-### 2. Build & Chạy Antigravity Float (Tauri v2)
-**Linux (Arch/Hyprland) & Windows (Rust + WebView2):**
+3. **Build and install `agy-float`:**
+
 ```bash
-cd antigravity-float/src-tauri
+cd ../antigravity-float/src-tauri
 cargo test
 cargo build --release
+
+mkdir -p ~/.local/bin
+cat <<'EOF' > ~/.local/bin/agy-float
+#!/usr/bin/env bash
+set -euo pipefail
+exec "$HOME/app/antigravity-float/src-tauri/target/release/antigravity-float" "$@"
+EOF
+chmod +x ~/.local/bin/agy-float
 ```
-Binary xuất ra tại `antigravity-float/src-tauri/target/release/antigravity-float` (hoặc `.exe` trên Windows).
 
-## Theme Sync
+*(You can also download the prebuilt `antigravity-float-linux-x86_64` binary or `.deb` package from [**GitHub Releases**](https://github.com/KBug16507/dbeaver-ai-float/releases/latest).)*
 
-Gõ `/theme <giá trị>` để đồng bộ giao diện thanh nổi với IDE:
-`auto` | `dbeaver-dark` | `dbeaver-light` | `datagrip` | `vscode` | `pgadmin` | `bg <màu>` | `border <màu>` | `radius <px>` | `reset`.
+4. **Hyprland window rules & keybinds** (`~/.config/hypr/config/settings.lua` & `keybinds.lua`):
 
-## Chấm chỉ báo đơn sắc (góc trên bên phải)
+```lua
+-- settings.lua: Always-on-top draggable bar + subtle top-right indicator dot (hidden from screen capture)
+hl.window_rule({
+  name = "antigravity-float",
+  match = { class = "^(antigravity-float|com\\.local\\.antigravity\\.float)$" },
+  float = true,
+  pin = true,
+  rounding = 6,
+  no_screen_share = true,
+  no_blur = true,
+  no_shadow = true,
+})
 
-Ở chế độ **Ghost** và **Invisible**, một chấm đơn sắc nhỏ ở góc trên bên phải cho biết thanh nổi đang hoạt động.
+hl.window_rule({
+  name = "agy-indicator",
+  match = { title = "^(agy-indicator)$" },
+  float = true,
+  pin = true,
+  no_screen_share = true,
+  no_blur = true,
+  no_shadow = true,
+  no_focus = true,
+  move = "100%-24 14",
+})
+```
 
-## Phím tắt
+```lua
+-- keybinds.lua
+hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("$HOME/.local/bin/agy-float --toggle"))
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("$HOME/.local/bin/agy-float --ghost"))
+hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd("$HOME/.local/bin/agy-float --invisible"))
+```
 
-| Chế độ | Linux (Hyprland) | Windows (tích hợp sẵn) |
-|---|---|---|
-| Popup (`--toggle`) | `Super+Shift+A` | `Ctrl+Alt+1` |
-| Ghost (`--ghost`) | `Super+Shift+S` | `Ctrl+Alt+2` |
-| Invisible (`--invisible`) | `Super+Shift+D` | `Ctrl+Alt+3` |
+Reload Hyprland (`hyprctl reload`), restart DBeaver, and launch `agy-float`!
 
-## Tải về & build
+---
 
-- Tải `antigravity-float-windows-x64.exe`, bộ cài `*-setup.exe`, binary Linux `antigravity-float-linux-x86_64` / `.deb` và `dbeaver-bridge-plugin.zip` từ trang **GitHub Releases**.
-- Build local trên Windows: `.\scripts\build-windows.ps1` (kết quả trong `dist/windows/`).
+### Quick Controls & Slash Commands
+
+Type any command directly inside the floating prompt box (no buttons needed):
+
+| Command | Action |
+| :--- | :--- |
+| `<your SQL request>` + `Enter` | Generate pure executable SQL for the active DB dialect and deliver to DBeaver |
+| `/question <question>` | Concise direct answer auto-typed into the SQL Editor as safe `-- ...` comments |
+| `/apikey` or `/apikey <key>` | Open masked API Key dialog or save Google Gemini API Key directly (`/apikey clear` to remove) |
+| `/provider gemini` \| `/provider agy` | Switch between Google Gemini API Key and local Antigravity CLI (`agy`) |
+| `/theme auto` \| `<preset>` | Sync theme (`dbeaver-dark`, `dbeaver-light`, `datagrip`, `vscode`, `pgadmin`, `neutral-dark`, `neutral-light`) |
+| `/theme bg <#hex>` \| `border <#hex>` \| `radius <px>` | Fine-tune background, border color, or corner radius (`/theme reset` to restore `auto`) |
+| `/guided` \| `/auto` | Switch SQL delivery between Guided Typing (default) and Slow Auto-Type |
+| `/append` \| `/replace` | Append below existing SQL (1 blank line) or replace the active SQL Editor tab |
+| `/tables` | Open keyboard-friendly Schema Table Selector for large databases |
+| `/model <name\|default>` | View or change active AI model (e.g. `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-4-neon-low`) |
+| `/speed <fast\|normal\|slow\|ms>` | Adjust Slow Auto-Type cadence (`40ms`, `68ms`, `110ms`, or `25..250ms`) |
+| `/new` | Start a fresh conversation session for the current DB connection |
+| `/cancel` | Cancel in-flight AI request and disarm active Guided Typing / Auto-Type |
+| `/help` | Show compact command cheatsheet in the status line |
+
+---
+
+## Outbound Network Requests & Privacy
+
+DBeaver AI Float is **local-first** (**zero telemetry, zero analytics, zero third-party proxy**). Your API key and session files live strictly in your local OS config directory (`~/.config/dbeaver-gemini-chat/` on Linux, `%LOCALAPPDATA%\dbeaver-gemini-chat\` on Windows) and are excluded by `.gitignore`:
+
+| Endpoint / Channel | Purpose | When It Runs | Security / Control |
+| :--- | :--- | :--- | :--- |
+| `generativelanguage.googleapis.com` *(Gemini API mode)* | Send prompt + selected schema to Google Gemini API | Only when you press `Enter` with `/provider gemini` | Sent via `x-goog-api-key` header (never in URL); switch to `/provider agy` or `/apikey clear` anytime |
+| Local `agy` CLI *(Antigravity mode)* | Run your existing local Antigravity CLI session | Only when you press `Enter` with `/provider agy` | Isolated per-connection working directory; `--disable-slash-commands` |
+| `127.0.0.1:<port>` *(DBeaver Bridge)* | Read active DB schema/theme/selection & write SQL to DBeaver | Loopback-only while DBeaver is running | Bound strictly to `127.0.0.1` with random per-launch `X-Bridge-Token` |
+
+---
+
+## ⭐ Support This Project
+
+If **DBeaver AI Float** saves you time writing SQL every day, consider giving this repository a **⭐ Star** on GitHub!
+
+<p align="center">
+  <a href="https://github.com/KBug16507/dbeaver-ai-float">
+    <img src="https://img.shields.io/badge/%E2%AD%90%20Star%20DBeaver%20AI%20Float%20on%20GitHub-E5B33A?style=for-the-badge&logo=github&logoColor=241C14" alt="Star DBeaver AI Float on GitHub" />
+  </a>
+</p>
+
+- **Architecture:** [`antigravity-float/`](./antigravity-float) (Tauri v2 + Rust) · [`dbeaver-gemini-chat/`](./dbeaver-gemini-chat) (Java 21 OSGi Headless Bridge)
+- **License:** [`LICENSE`](./LICENSE)
