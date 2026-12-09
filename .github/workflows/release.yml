@@ -97,14 +97,14 @@ jobs:
           path: win-assets
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && format('{0}-windows', github.ref_name) || 'v1.1.0-windows' }}
-          name: DBeaver AI Float ${{ github.ref_type == 'tag' && github.ref_name || 'v1.1.0' }} — Windows
+          tag_name: ${{ github.ref_type == 'tag' && format('{0}-windows', github.ref_name) || 'v1.2.0-windows' }}
+          name: DBeaver AI Float ${{ github.ref_type == 'tag' && github.ref_name || 'v1.2.0' }} — Windows
           body: |
             ## Windows 11 / 10 Release
-            - **NSIS Installer** (`Antigravity Float_*_x64-setup.exe`) or **Portable** (`antigravity-float-windows-x64.exe`)
-            - **DBeaver Headless Bridge Plugin** (`dbeaver-bridge-plugin.zip` — extract & run `.\scripts\install.ps1`)
-            - **Hotkeys**: `Ctrl+Alt+1` (Popup), `Ctrl+Alt+2` (Ghost), `Ctrl+Alt+3` (Invisible), `Ctrl+Alt+4` (Region Screenshot), `Ctrl+Alt+5` (Full-Screen Screenshot), `Esc` (Hide)
-            - **Screen-Share Protection**: `WDA_EXCLUDEFROMCAPTURE` active across all windows & region-capture selector (`/stealth on|off`)
+            - **Standalone App (No DBeaver Required)**: **NSIS Installer** (`Antigravity Float_*_x64-setup.exe`) or **Portable** (`antigravity-float-windows-x64.exe`) — works with MySQL Workbench, DataGrip, pgAdmin, HeidiSQL, SSMS, VS Code, or any app.
+            - **Optional DBeaver Headless Bridge Plugin**: `dbeaver-bridge-plugin.zip` (extract & run `.\scripts\install.ps1`) for live schema auto-sync, Guided Typing, Slow Auto-Type & MCP tools inside DBeaver.
+            - **Bottom-Right Slide-Up Frameless Screenshot Answers**: Background-free, 60%-dimmed contrast-adaptive text sliding smoothly from the bottom-right corner (`Ctrl+Alt+4` region / `Ctrl+Alt+5` full screen, instant `Esc` hide).
+            - **Screen-Share Protection**: `WDA_EXCLUDEFROMCAPTURE` active across all windows & region-capture selector (`/stealth on|off`).
           files: win-assets/*
           make_latest: true
 
@@ -118,13 +118,13 @@ jobs:
           path: linux-assets
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && format('{0}-linux', github.ref_name) || 'v1.1.0-linux' }}
-          name: DBeaver AI Float ${{ github.ref_type == 'tag' && github.ref_name || 'v1.1.0' }} — Linux
+          tag_name: ${{ github.ref_type == 'tag' && format('{0}-linux', github.ref_name) || 'v1.2.0-linux' }}
+          name: DBeaver AI Float ${{ github.ref_type == 'tag' && github.ref_name || 'v1.2.0' }} — Linux
           body: |
             ## Linux (Hyprland / Wayland) Release
-            - **Standalone Binary** (`antigravity-float-linux-x86_64`) or **Debian/Ubuntu Package** (`*.deb`)
-            - **DBeaver Headless Bridge Plugin** (`dbeaver-bridge-plugin.zip` — extract & run `./scripts/install.sh`)
-            - **Hotkeys**: `Super+Shift+A` (Popup), `Super+Shift+S` (Ghost), `Super+Shift+D` (Invisible), `Super+Shift+X` (Region Screenshot), `Super+Shift+Z` (Full-Screen Screenshot), `Esc` (Hide)
-            - **Screen-Share Protection**: Hyprland `no_screen_share = true` across all windows + `slurp` region selector `layer_rule` (`/stealth on|off`)
+            - **Standalone App (No DBeaver Required)**: **Standalone Binary** (`antigravity-float-linux-x86_64`) or **Debian/Ubuntu Package** (`*.deb`) — works with MySQL Workbench, DataGrip, pgAdmin, VS Code, Terminal, or any app.
+            - **Optional DBeaver Headless Bridge Plugin**: `dbeaver-bridge-plugin.zip` (extract & run `./scripts/install.sh`) for live schema auto-sync, Guided Typing, Slow Auto-Type & MCP tools inside DBeaver.
+            - **Bottom-Right Slide-Up Frameless Screenshot Answers**: Background-free, 60%-dimmed contrast-adaptive text sliding smoothly from the bottom-right corner (`Super+Shift+X` region / `Super+Shift+Z` full screen, instant `Esc` hide) with Hyprland 0.57+ Lua dispatcher support.
+            - **Screen-Share Protection**: Hyprland `no_screen_share = true` across all windows + `slurp` region selector `layer_rule` (`/stealth on|off`).
           files: linux-assets/*
           make_latest: false

@@ -756,7 +756,7 @@ async fn capture_and_send_screenshot(
         let shot_path = make_screenshot_path(&staging_cwd)?;
         let protected = is_content_protected(&app);
         match capture_screenshot(cap_mode, &shot_path, protected) {
-            Ok(()) => {
+            Ok(_) => {
                 if let Some(ref w) = win {
                     let _ = w.set_content_protected(protected);
                     let _ = w.show();
@@ -1276,7 +1276,8 @@ pub fn run() {
             set_theme_config,
             set_stealth,
             shot::present_shot_answer,
-            shot::hide_shot_answer
+            shot::hide_shot_answer,
+            shot::poll_pending_shot_answer
         ])
         .run(tauri::generate_context!())
         .expect("error while running Antigravity Float");

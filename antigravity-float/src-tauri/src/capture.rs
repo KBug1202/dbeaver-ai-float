@@ -1,8 +1,141 @@
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fs;
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptureRegion {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+pub fn parse_slurp_geometry(geom: &str) -> Option<CaptureRegion> {
+    let mut parts = geom.trim().split_whitespace();
+    let pos = parts.next()?;
+    let size = parts.next()?;
+    let (x_str, y_str) = pos.split_once(',')?;
+    let (w_str, h_str) = size.split_once('x').or_else(|| size.split_once('X'))?;
+    let x = x_str.parse::<i32>().ok()?;
+    let y = y_str.parse::<i32>().ok()?;
+    let width = w_str.parse::<u32>().ok()?;
+    let height = h_str.parse::<u32>().ok()?;
+    if width == 0 || height == 0 {
+        return None;
+    }
+    Some(CaptureRegion { x, y, width, height })
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn parse_windows_region_output(stdout: &str) -> Option<CaptureRegion> {
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("REGION:") {
+            let nums: Vec<&str> = rest.trim().split(',').collect();
+            if nums.len() == 4 {
+                let x = nums[0].trim().parse::<i32>().ok()?;
+                let y = nums[1].trim().parse::<i32>().ok()?;
+                let width = nums[2].trim().parse::<u32>().ok()?;
+                let height = nums[3].trim().parse::<u32>().ok()?;
+                if width > 0 && height > 0 {
+                    return Some(CaptureRegion { x, y, width, height });
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Sample average perceived luminance of a PNG file. Returns `Some(true)` if light (>= 128),
+/// `Some(false)` if dark (< 128), or `None` if decoding fails.
+#[allow(dead_code)]
+pub fn detect_image_is_light(path: &Path) -> Option<bool> {
+    detect_image_is_light_region(path, false)
+}
+
+/// Sample average perceived luminance of a PNG file (full image or bottom-right quadrant).
+pub fn detect_image_is_light_region(path: &Path, bottom_right_quadrant: bool) -> Option<bool> {
+    let file = fs::File::open(path).ok()?;
+    let mut decoder = png::Decoder::new(BufReader::new(file));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().ok()?;
+    let buf_size = reader.output_buffer_size()?;
+    let mut buf = vec![0u8; buf_size];
+    let info = reader.next_frame(&mut buf).ok()?;
+    let bytes = &buf[..info.buffer_size()];
+
+    let bpp = match info.color_type {
+        png::ColorType::Rgb => 3usize,
+        png::ColorType::Rgba => 4usize,
+        png::ColorType::Grayscale => 1usize,
+        png::ColorType::GrayscaleAlpha => 2usize,
+        _ => return None,
+    };
+
+    let width = info.width as usize;
+    let height = info.height as usize;
+    if width == 0 || height == 0 || bytes.len() < width * height * bpp {
+        return None;
+    }
+
+    let start_x = if bottom_right_quadrant { width / 2 } else { 0 };
+    let start_y = if bottom_right_quadrant { height / 2 } else { 0 };
+    let reg_w = (width - start_x).max(1);
+    let reg_h = (height - start_y).max(1);
+    let total_pixels = reg_w * reg_h;
+    let step = (total_pixels / 4096).max(1);
+
+    let mut sum = 0.0_f64;
+    let mut count = 0_u64;
+
+    let mut idx = 0usize;
+    while idx < total_pixels {
+        let rx = idx % reg_w;
+        let ry = idx / reg_w;
+        let px = start_x + rx;
+        let py = start_y + ry;
+        let off = (py * width + px) * bpp;
+        match info.color_type {
+            png::ColorType::Rgb => {
+                let r = bytes[off] as f64;
+                let g = bytes[off + 1] as f64;
+                let b = bytes[off + 2] as f64;
+                sum += 0.299 * r + 0.587 * g + 0.114 * b;
+                count += 1;
+            }
+            png::ColorType::Rgba => {
+                if bytes[off + 3] > 0 {
+                    let r = bytes[off] as f64;
+                    let g = bytes[off + 1] as f64;
+                    let b = bytes[off + 2] as f64;
+                    sum += 0.299 * r + 0.587 * g + 0.114 * b;
+                    count += 1;
+                }
+            }
+            png::ColorType::Grayscale => {
+                sum += bytes[off] as f64;
+                count += 1;
+            }
+            png::ColorType::GrayscaleAlpha => {
+                if bytes[off + 1] > 0 {
+                    sum += bytes[off] as f64;
+                    count += 1;
+                }
+            }
+            _ => {}
+        }
+        idx += step;
+    }
+
+    if count == 0 {
+        return None;
+    }
+    Some((sum / count as f64) >= 128.0)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaptureMode {
@@ -87,20 +220,21 @@ pub fn capture_screenshot(
     mode: CaptureMode,
     out_path: &Path,
     exclude_from_capture: bool,
-) -> Result<(), CaptureError> {
+) -> Result<Option<CaptureRegion>, CaptureError> {
     if let Some(parent) = out_path.parent() {
         fs::create_dir_all(parent)
             .map_err(|e| CaptureError::Failed(format!("Không thể tạo thư mục lưu ảnh: {e}")))?;
     }
 
+    let region: Option<CaptureRegion>;
     #[cfg(target_os = "linux")]
     {
         let _ = exclude_from_capture;
-        capture_linux(mode, out_path)?;
+        region = capture_linux(mode, out_path)?;
     }
     #[cfg(windows)]
     {
-        capture_windows(mode, out_path, exclude_from_capture)?;
+        region = capture_windows(mode, out_path, exclude_from_capture)?;
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     {
@@ -111,7 +245,7 @@ pub fn capture_screenshot(
     }
 
     match fs::metadata(out_path) {
-        Ok(meta) if meta.len() > 0 => Ok(()),
+        Ok(meta) if meta.len() > 0 => Ok(region),
         _ => Err(CaptureError::Failed(
             "Không tạo được file ảnh chụp màn hình.".to_string(),
         )),
@@ -242,7 +376,7 @@ fn focused_hyprland_monitor() -> Option<String> {
 }
 
 #[cfg(target_os = "linux")]
-fn capture_linux(mode: CaptureMode, out_path: &Path) -> Result<(), CaptureError> {
+fn capture_linux(mode: CaptureMode, out_path: &Path) -> Result<Option<CaptureRegion>, CaptureError> {
     let is_wayland = std::env::var_os("WAYLAND_DISPLAY")
         .map(|v| !v.is_empty())
         .unwrap_or(false);
@@ -288,7 +422,7 @@ fn capture_linux(mode: CaptureMode, out_path: &Path) -> Result<(), CaptureError>
                         if err.is_empty() { "unknown error" } else { &err }
                     )));
                 }
-                Ok(())
+                Ok(parse_slurp_geometry(&geom))
             }
             CaptureMode::Full => {
                 let mut cmd = Command::new("grim");
@@ -308,7 +442,7 @@ fn capture_linux(mode: CaptureMode, out_path: &Path) -> Result<(), CaptureError>
                         if err.is_empty() { "unknown error" } else { &err }
                     )));
                 }
-                Ok(())
+                Ok(None)
             }
         }
     } else {
@@ -330,7 +464,7 @@ fn capture_linux(mode: CaptureMode, out_path: &Path) -> Result<(), CaptureError>
             let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
             return Err(CaptureError::Failed(format!("`import` thất bại: {err}")));
         }
-        Ok(())
+        Ok(None)
     }
 }
 
@@ -379,7 +513,7 @@ fn capture_windows(
     mode: CaptureMode,
     out_path: &Path,
     exclude_from_capture: bool,
-) -> Result<(), CaptureError> {
+) -> Result<Option<CaptureRegion>, CaptureError> {
     let script = match mode {
         CaptureMode::Full => {
             r#"
@@ -488,6 +622,7 @@ $g.CopyFromScreen($rx, $ry, 0, 0, (New-Object System.Drawing.Size($rw, $rh)))
 $g.Dispose()
 $bmp.Save($env:AGY_SHOT_OUT, [System.Drawing.Imaging.ImageFormat]::Png)
 $bmp.Dispose()
+Write-Output "REGION:$rx,$ry,$rw,$rh"
 "#
         }
     };
@@ -507,7 +642,12 @@ $bmp.Dispose()
         let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
         return Err(CaptureError::Failed(format!("Chụp màn hình thất bại: {err}")));
     }
-    Ok(())
+    if mode == CaptureMode::Region {
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        Ok(parse_windows_region_output(&stdout))
+    } else {
+        Ok(None)
+    }
 }
 
 #[cfg(test)]
@@ -523,6 +663,70 @@ mod tests {
         let path = make_screenshot_path(&tmp).expect("path");
         assert!(path.starts_with(tmp.join("screenshots")));
         assert_eq!(path.extension().and_then(|s| s.to_str()), Some("png"));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn parses_slurp_and_windows_regions() {
+        assert_eq!(
+            parse_slurp_geometry("120,340 480x260\n"),
+            Some(CaptureRegion { x: 120, y: 340, width: 480, height: 260 })
+        );
+        assert_eq!(parse_slurp_geometry("0,0 0x100"), None);
+        assert_eq!(
+            parse_windows_region_output("some log\nREGION:-50,100,400,200\n"),
+            Some(CaptureRegion { x: -50, y: 100, width: 400, height: 200 })
+        );
+        assert_eq!(parse_windows_region_output("no region"), None);
+    }
+
+    #[test]
+    fn detects_light_and_dark_pngs() {
+        let tmp = std::env::temp_dir().join(format!(
+            "agy_float_luma_test_{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&tmp).unwrap();
+
+        let write_solid = |name: &str, rgb: [u8; 3]| {
+            let p = tmp.join(name);
+            let file = fs::File::create(&p).unwrap();
+            let mut enc = png::Encoder::new(file, 4, 4);
+            enc.set_color(png::ColorType::Rgb);
+            enc.set_depth(png::BitDepth::Eight);
+            let mut writer = enc.write_header().unwrap();
+            let data: Vec<u8> = (0..16).flat_map(|_| rgb).collect();
+            writer.write_image_data(&data).unwrap();
+            p
+        };
+
+        let white = write_solid("white.png", [245, 245, 245]);
+        let dark = write_solid("dark.png", [20, 22, 28]);
+        assert_eq!(detect_image_is_light(&white), Some(true));
+        assert_eq!(detect_image_is_light(&dark), Some(false));
+
+        // Dark top/left, bright bottom-right quadrant
+        let split_path = tmp.join("split.png");
+        let file = fs::File::create(&split_path).unwrap();
+        let mut enc = png::Encoder::new(file, 4, 4);
+        enc.set_color(png::ColorType::Rgb);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = enc.write_header().unwrap();
+        let mut data = Vec::with_capacity(4 * 4 * 3);
+        for y in 0..4 {
+            for x in 0..4 {
+                if x >= 2 && y >= 2 {
+                    data.extend_from_slice(&[240, 240, 240]);
+                } else {
+                    data.extend_from_slice(&[15, 15, 15]);
+                }
+            }
+        }
+        writer.write_image_data(&data).unwrap();
+        drop(writer);
+        assert_eq!(detect_image_is_light_region(&split_path, false), Some(false));
+        assert_eq!(detect_image_is_light_region(&split_path, true), Some(true));
+
         let _ = fs::remove_dir_all(&tmp);
     }
 }

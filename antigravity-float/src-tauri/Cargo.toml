@@ -1,6 +1,6 @@
 [package]
 name = "antigravity-float"
-version = "1.1.0"
+version = "1.2.0"
 description = "Always-on-top draggable Antigravity CLI floating bar with extensible target adapters (DBeaver & more)"
 edition = "2021"
 
@@ -19,6 +19,7 @@ ureq = { version = "2", features = ["json"] }
 sha2 = "0.10"
 regex = "1"
 dirs = "5"
+png = "0.18"
 
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-global-shortcut = "2"

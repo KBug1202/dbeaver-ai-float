@@ -51,7 +51,7 @@ pub fn handle_jsonrpc(adapter: &dyn TargetAdapter, req: &Value) -> Option<Value>
                 "capabilities": { "tools": {} },
                 "serverInfo": {
                     "name": "dbeaver-ai-float",
-                    "version": "1.0.0"
+                    "version": "1.2.0"
                 }
             }
         })),
